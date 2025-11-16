@@ -19,17 +19,16 @@ function Dashboard() {
     try {
       const today = new Date().toISOString().split('T')[0];
       
-      const [patientsRes, appointmentsRes, waitingRes] = await Promise.all([
-        axios.get('/api/patients'),
-        axios.get(`/api/appointments?date=${today}`),
-        axios.get('/api/waiting-list')
+      const [statsRes, appointmentsRes] = await Promise.all([
+        axios.get('/api/stats'),
+        axios.get(`/api/appointments?date=${today}`)
       ]);
 
       setStats({
-        totalPatients: patientsRes.data.length,
+        totalPatients: statsRes.data.totalPatients,
         todayAppointments: appointmentsRes.data.length,
-        totalRecords: 0,
-        waitingList: waitingRes.data.length
+        totalRecords: statsRes.data.totalRecords,
+        waitingList: statsRes.data.waitingList
       });
 
       setRecentAppointments(appointmentsRes.data.slice(0, 5));

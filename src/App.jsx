@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Home, Users, Calendar, FileText, Activity, 
-  Clipboard, Clock, Bell, TrendingUp, Database 
+  Clipboard, Clock, Bell, TrendingUp, LogOut 
 } from 'lucide-react';
+import axios from 'axios';
+import Login from './components/Login';
 import Dashboard from './components/Dashboard';
 import Patients from './components/Patients';
 import Appointments from './components/Appointments';
@@ -15,6 +17,31 @@ import DoctorSchedule from './components/DoctorSchedule';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('dashboard');
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
+    const storedUser = localStorage.getItem('mims_user');
+    const storedToken = localStorage.getItem('mims_token');
+    if (storedUser && storedToken) {
+      setUser(JSON.parse(storedUser));
+      axios.defaults.headers.common['Authorization'] = `Bearer ${storedToken}`;
+    }
+  }, []);
+
+  const handleLogin = (userData) => {
+    setUser(userData);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('mims_user');
+    localStorage.removeItem('mims_token');
+    delete axios.defaults.headers.common['Authorization'];
+    setUser(null);
+  };
+
+  if (!user) {
+    return <Login onLogin={handleLogin} />;
+  }
 
   const navigation = [
     { id: 'dashboard', label: 'Dashboard', icon: Home },
@@ -60,6 +87,9 @@ function App() {
           <img src="/generated-icon.png" alt="School Logo" className="logo-img" />
           <h1>MIMS</h1>
           <p>Medical Information Management System</p>
+          <div style={{ marginTop: '12px', fontSize: '14px', opacity: 0.9 }}>
+            Welcome, {user.full_name}
+          </div>
         </div>
         <nav>
           <ul className="nav-menu">
@@ -77,6 +107,12 @@ function App() {
                 </li>
               );
             })}
+            <li className="nav-item" style={{ marginTop: '20px', borderTop: '1px solid rgba(255,255,255,0.2)', paddingTop: '20px' }}>
+              <a className="nav-link" onClick={handleLogout} style={{ cursor: 'pointer' }}>
+                <LogOut size={20} />
+                <span>Logout</span>
+              </a>
+            </li>
           </ul>
         </nav>
       </aside>

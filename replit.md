@@ -75,8 +75,33 @@ A comprehensive Medical Information Management System designed for a school clin
 - **Facebook API** (Optional): For automatic news fetching
 - **Google Forms** (Manual): Import appointments via `/api/google-form-import`
 
+## Authentication
+- Secure JWT-based authentication implemented
+- Password hashing with bcrypt
+- Default admin credentials:
+  - Username: `admin`
+  - Password: `admin123`
+- Registration restricted to administrators only
+- 24-hour session tokens
+
+## Security Features
+- Passwords hashed with bcrypt (salt rounds: 10)
+- JWT token-based authentication
+- Protected API endpoints
+- Role-based access control (admin, doctor, staff)
+- Secure session management
+
+## API Endpoints
+All API endpoints (except auth endpoints) require valid JWT token in Authorization header:
+```
+Authorization: Bearer <token>
+```
+
 ## Recent Changes
 - Initial project setup (November 16, 2025)
 - Complete database schema created
 - All core features implemented
 - UI design with clinic color scheme applied
+- Secure authentication system with JWT and bcrypt implemented
+- API protection added
+- Integration guide created for external services
