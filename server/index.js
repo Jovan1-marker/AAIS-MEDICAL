@@ -1,0 +1,492 @@
+import express from 'express';
+import cors from 'cors';
+import pg from 'pg';
+import multer from 'multer';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import fs from 'fs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+const app = express();
+const PORT = 3000;
+
+app.use(cors());
+app.use(express.json());
+
+const uploadsDir = join(__dirname, '../uploads');
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir);
+}
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, uploadsDir);
+  },
+  filename: (req, file, cb) => {
+    cb(null, `${Date.now()}-${file.originalname}`);
+  }
+});
+
+const upload = multer({ storage });
+
+const pool = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+});
+
+await pool.query(`
+  CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
+    full_name VARCHAR(200) NOT NULL,
+    role VARCHAR(50) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS patients (
+    id SERIAL PRIMARY KEY,
+    patient_id VARCHAR(50) UNIQUE NOT NULL,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    date_of_birth DATE NOT NULL,
+    gender VARCHAR(20),
+    contact_number VARCHAR(50),
+    email VARCHAR(100),
+    address TEXT,
+    emergency_contact VARCHAR(100),
+    emergency_number VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS doctors (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER REFERENCES users(id),
+    specialization VARCHAR(100) NOT NULL,
+    license_number VARCHAR(100),
+    available_days TEXT,
+    available_hours TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS medical_templates (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    description TEXT,
+    template_type VARCHAR(100) NOT NULL,
+    fields JSONB NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS medical_records (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    doctor_id INTEGER REFERENCES doctors(id),
+    template_id INTEGER REFERENCES medical_templates(id),
+    record_data JSONB NOT NULL,
+    record_date DATE NOT NULL,
+    notes TEXT,
+    attachments TEXT[],
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS checkup_types (
+    id SERIAL PRIMARY KEY,
+    name VARCHAR(100) NOT NULL,
+    description TEXT,
+    required_fields JSONB,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS appointments (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    doctor_id INTEGER REFERENCES doctors(id),
+    checkup_type_id INTEGER REFERENCES checkup_types(id),
+    appointment_date DATE NOT NULL,
+    appointment_time TIME NOT NULL,
+    status VARCHAR(50) DEFAULT 'scheduled',
+    notes TEXT,
+    source VARCHAR(50) DEFAULT 'manual',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS waiting_list (
+    id SERIAL PRIMARY KEY,
+    patient_id INTEGER REFERENCES patients(id),
+    checkup_type_id INTEGER REFERENCES checkup_types(id),
+    preferred_date DATE,
+    status VARCHAR(50) DEFAULT 'waiting',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS free_checkup_schedules (
+    id SERIAL PRIMARY KEY,
+    checkup_type_id INTEGER REFERENCES checkup_types(id),
+    schedule_date DATE NOT NULL,
+    schedule_time TIME NOT NULL,
+    available_slots INTEGER NOT NULL,
+    announcement TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS news_posts (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(300) NOT NULL,
+    content TEXT NOT NULL,
+    source VARCHAR(100),
+    fb_post_id VARCHAR(200),
+    posted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );
+`);
+
+console.log('Database tables initialized');
+
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', message: 'MIMS API is running' });
+});
+
+app.get('/api/patients', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM patients ORDER BY created_at DESC');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/patients', async (req, res) => {
+  try {
+    const { patient_id, first_name, last_name, date_of_birth, gender, contact_number, email, address, emergency_contact, emergency_number } = req.body;
+    const result = await pool.query(
+      `INSERT INTO patients (patient_id, first_name, last_name, date_of_birth, gender, contact_number, email, address, emergency_contact, emergency_number)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [patient_id, first_name, last_name, date_of_birth, gender, contact_number, email, address, emergency_contact, emergency_number]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/patients/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const patient = await pool.query('SELECT * FROM patients WHERE id = $1', [id]);
+    const records = await pool.query(
+      `SELECT mr.*, mt.name as template_name, u.full_name as doctor_name 
+       FROM medical_records mr
+       LEFT JOIN medical_templates mt ON mr.template_id = mt.id
+       LEFT JOIN doctors d ON mr.doctor_id = d.id
+       LEFT JOIN users u ON d.user_id = u.id
+       WHERE mr.patient_id = $1
+       ORDER BY mr.record_date DESC`,
+      [id]
+    );
+    const appointments = await pool.query(
+      `SELECT a.*, ct.name as checkup_name, u.full_name as doctor_name
+       FROM appointments a
+       LEFT JOIN checkup_types ct ON a.checkup_type_id = ct.id
+       LEFT JOIN doctors d ON a.doctor_id = d.id
+       LEFT JOIN users u ON d.user_id = u.id
+       WHERE a.patient_id = $1
+       ORDER BY a.appointment_date DESC`,
+      [id]
+    );
+    res.json({
+      patient: patient.rows[0],
+      records: records.rows,
+      appointments: appointments.rows
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/templates', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM medical_templates ORDER BY name');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/templates', async (req, res) => {
+  try {
+    const { name, description, template_type, fields } = req.body;
+    const result = await pool.query(
+      `INSERT INTO medical_templates (name, description, template_type, fields)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [name, description, template_type, JSON.stringify(fields)]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/medical-records', async (req, res) => {
+  try {
+    const { patient_id, doctor_id, template_id, record_data, record_date, notes, attachments } = req.body;
+    const result = await pool.query(
+      `INSERT INTO medical_records (patient_id, doctor_id, template_id, record_data, record_date, notes, attachments)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [patient_id, doctor_id, template_id, JSON.stringify(record_data), record_date, notes, attachments]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/appointments', async (req, res) => {
+  try {
+    const { date, doctor_id } = req.query;
+    let query = `
+      SELECT a.*, 
+        p.first_name || ' ' || p.last_name as patient_name,
+        p.contact_number,
+        ct.name as checkup_name,
+        u.full_name as doctor_name
+      FROM appointments a
+      LEFT JOIN patients p ON a.patient_id = p.id
+      LEFT JOIN checkup_types ct ON a.checkup_type_id = ct.id
+      LEFT JOIN doctors d ON a.doctor_id = d.id
+      LEFT JOIN users u ON d.user_id = u.id
+      WHERE 1=1
+    `;
+    const params = [];
+    
+    if (date) {
+      params.push(date);
+      query += ` AND a.appointment_date = $${params.length}`;
+    }
+    
+    if (doctor_id) {
+      params.push(doctor_id);
+      query += ` AND a.doctor_id = $${params.length}`;
+    }
+    
+    query += ` ORDER BY a.appointment_date, a.appointment_time`;
+    
+    const result = await pool.query(query, params);
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/appointments', async (req, res) => {
+  try {
+    const { patient_id, doctor_id, checkup_type_id, appointment_date, appointment_time, notes, source } = req.body;
+    const result = await pool.query(
+      `INSERT INTO appointments (patient_id, doctor_id, checkup_type_id, appointment_date, appointment_time, notes, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [patient_id, doctor_id, checkup_type_id, appointment_date, appointment_time, notes, source || 'manual']
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.put('/api/appointments/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    
+    if (status === 'cancelled') {
+      const waitingResult = await pool.query(
+        `SELECT wl.*, a.doctor_id, a.appointment_date, a.appointment_time
+         FROM waiting_list wl
+         JOIN appointments a ON a.id = $1
+         WHERE wl.checkup_type_id = (SELECT checkup_type_id FROM appointments WHERE id = $1)
+         AND wl.status = 'waiting'
+         ORDER BY wl.created_at
+         LIMIT 1`,
+        [id]
+      );
+      
+      if (waitingResult.rows.length > 0) {
+        const waiting = waitingResult.rows[0];
+        await pool.query(
+          `INSERT INTO appointments (patient_id, doctor_id, checkup_type_id, appointment_date, appointment_time, status, source)
+           VALUES ($1, $2, $3, $4, $5, 'scheduled', 'waiting_list')`,
+          [waiting.patient_id, waiting.doctor_id, waiting.checkup_type_id, waiting.appointment_date, waiting.appointment_time]
+        );
+        await pool.query(`UPDATE waiting_list SET status = 'scheduled' WHERE id = $1`, [waiting.id]);
+      }
+    }
+    
+    const result = await pool.query(
+      `UPDATE appointments SET status = $1 WHERE id = $2 RETURNING *`,
+      [status, id]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/checkup-types', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM checkup_types ORDER BY name');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/checkup-types', async (req, res) => {
+  try {
+    const { name, description, required_fields } = req.body;
+    const result = await pool.query(
+      `INSERT INTO checkup_types (name, description, required_fields)
+       VALUES ($1, $2, $3) RETURNING *`,
+      [name, description, JSON.stringify(required_fields)]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/doctors', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT d.*, u.full_name, u.username 
+       FROM doctors d
+       JOIN users u ON d.user_id = u.id
+       ORDER BY u.full_name`
+    );
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/waiting-list', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT wl.*, 
+        p.first_name || ' ' || p.last_name as patient_name,
+        p.contact_number,
+        ct.name as checkup_name
+       FROM waiting_list wl
+       JOIN patients p ON wl.patient_id = p.id
+       JOIN checkup_types ct ON wl.checkup_type_id = ct.id
+       WHERE wl.status = 'waiting'
+       ORDER BY wl.created_at`
+    );
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/waiting-list', async (req, res) => {
+  try {
+    const { patient_id, checkup_type_id, preferred_date } = req.body;
+    const result = await pool.query(
+      `INSERT INTO waiting_list (patient_id, checkup_type_id, preferred_date)
+       VALUES ($1, $2, $3) RETURNING *`,
+      [patient_id, checkup_type_id, preferred_date]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/free-checkups', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT fcs.*, ct.name as checkup_name
+       FROM free_checkup_schedules fcs
+       JOIN checkup_types ct ON fcs.checkup_type_id = ct.id
+       WHERE fcs.schedule_date >= CURRENT_DATE
+       ORDER BY fcs.schedule_date, fcs.schedule_time`
+    );
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/free-checkups', async (req, res) => {
+  try {
+    const { checkup_type_id, schedule_date, schedule_time, available_slots, announcement } = req.body;
+    const result = await pool.query(
+      `INSERT INTO free_checkup_schedules (checkup_type_id, schedule_date, schedule_time, available_slots, announcement)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [checkup_type_id, schedule_date, schedule_time, available_slots, announcement]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.get('/api/news', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM news_posts ORDER BY posted_at DESC LIMIT 20');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/news', async (req, res) => {
+  try {
+    const { title, content, source, fb_post_id } = req.body;
+    const result = await pool.query(
+      `INSERT INTO news_posts (title, content, source, fb_post_id)
+       VALUES ($1, $2, $3, $4) RETURNING *`,
+      [title, content, source, fb_post_id]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/upload-image', upload.single('image'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'No file uploaded' });
+    }
+    res.json({ 
+      filename: req.file.filename,
+      path: req.file.path,
+      message: 'Image uploaded successfully. OCR processing will be available when OpenAI API is configured.'
+    });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/google-form-import', async (req, res) => {
+  try {
+    const { appointments } = req.body;
+    const inserted = [];
+    
+    for (const appt of appointments) {
+      const result = await pool.query(
+        `INSERT INTO appointments (patient_id, doctor_id, checkup_type_id, appointment_date, appointment_time, notes, source)
+         VALUES ($1, $2, $3, $4, $5, $6, 'google_form') RETURNING *`,
+        [appt.patient_id, appt.doctor_id, appt.checkup_type_id, appt.appointment_date, appt.appointment_time, appt.notes]
+      );
+      inserted.push(result.rows[0]);
+    }
+    
+    res.json({ message: `${inserted.length} appointments imported successfully`, appointments: inserted });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`MIMS Server running on port ${PORT}`);
+});

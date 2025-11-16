@@ -1,0 +1,293 @@
+import React, { useState, useEffect } from 'react';
+import { Plus, Activity } from 'lucide-react';
+import axios from 'axios';
+
+function Checkups() {
+  const [checkupTypes, setCheckupTypes] = useState([]);
+  const [freeCheckups, setFreeCheckups] = useState([]);
+  const [showModal, setShowModal] = useState(false);
+  const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [formData, setFormData] = useState({
+    name: '',
+    description: ''
+  });
+  const [scheduleData, setScheduleData] = useState({
+    checkup_type_id: '',
+    schedule_date: '',
+    schedule_time: '',
+    available_slots: '',
+    announcement: ''
+  });
+
+  useEffect(() => {
+    loadCheckupTypes();
+    loadFreeCheckups();
+  }, []);
+
+  const loadCheckupTypes = async () => {
+    try {
+      const response = await axios.get('/api/checkup-types');
+      setCheckupTypes(response.data);
+    } catch (error) {
+      console.error('Error loading checkup types:', error);
+    }
+  };
+
+  const loadFreeCheckups = async () => {
+    try {
+      const response = await axios.get('/api/free-checkups');
+      setFreeCheckups(response.data);
+    } catch (error) {
+      console.error('Error loading free checkups:', error);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post('/api/checkup-types', {
+        ...formData,
+        required_fields: {}
+      });
+      setShowModal(false);
+      setFormData({ name: '', description: '' });
+      loadCheckupTypes();
+    } catch (error) {
+      console.error('Error adding checkup type:', error);
+      alert('Error adding checkup type');
+    }
+  };
+
+  const handleScheduleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await axios.post('/api/free-checkups', scheduleData);
+      setShowScheduleModal(false);
+      setScheduleData({
+        checkup_type_id: '',
+        schedule_date: '',
+        schedule_time: '',
+        available_slots: '',
+        announcement: ''
+      });
+      loadFreeCheckups();
+      alert('Free checkup schedule created!');
+    } catch (error) {
+      console.error('Error scheduling checkup:', error);
+      alert('Error scheduling checkup');
+    }
+  };
+
+  const createDefaultCheckups = async () => {
+    const defaults = [
+      { name: 'Dental Checkup', description: 'Regular dental examination and cleaning' },
+      { name: 'BMI Assessment', description: 'Body Mass Index and physical assessment' },
+      { name: 'Vision Test', description: 'Eye examination and vision screening' },
+      { name: 'General Physical', description: 'Comprehensive physical examination' }
+    ];
+
+    try {
+      for (const checkup of defaults) {
+        await axios.post('/api/checkup-types', {
+          ...checkup,
+          required_fields: {}
+        });
+      }
+      loadCheckupTypes();
+      alert('Default checkup types created!');
+    } catch (error) {
+      console.error('Error creating default checkups:', error);
+    }
+  };
+
+  return (
+    <div>
+      <div className="header">
+        <h2>Checkup Management</h2>
+        <div className="header-actions">
+          <button className="btn btn-secondary" onClick={() => setShowScheduleModal(true)}>
+            <Plus size={20} />
+            Schedule Free Checkup
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+            <Plus size={20} />
+            Add Checkup Type
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>
+          <Activity size={24} />
+          Checkup Types
+        </h3>
+        {checkupTypes.length === 0 && (
+          <div style={{ padding: '20px', textAlign: 'center' }}>
+            <p style={{ marginBottom: '16px', color: '#666' }}>No checkup types available</p>
+            <button className="btn btn-secondary" onClick={createDefaultCheckups}>
+              Create Default Checkup Types
+            </button>
+          </div>
+        )}
+        <div className="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Checkup Name</th>
+                <th>Description</th>
+                <th>Created</th>
+              </tr>
+            </thead>
+            <tbody>
+              {checkupTypes.map((checkup) => (
+                <tr key={checkup.id}>
+                  <td><strong>{checkup.name}</strong></td>
+                  <td>{checkup.description}</td>
+                  <td>{new Date(checkup.created_at).toLocaleDateString()}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card">
+        <h3>Scheduled Free Checkups</h3>
+        <div className="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Checkup Type</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Available Slots</th>
+                <th>Announcement</th>
+              </tr>
+            </thead>
+            <tbody>
+              {freeCheckups.length === 0 ? (
+                <tr>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '20px' }}>
+                    No free checkups scheduled
+                  </td>
+                </tr>
+              ) : (
+                freeCheckups.map((checkup) => (
+                  <tr key={checkup.id}>
+                    <td><strong>{checkup.checkup_name}</strong></td>
+                    <td>{new Date(checkup.schedule_date).toLocaleDateString()}</td>
+                    <td>{checkup.schedule_time}</td>
+                    <td><span className="badge badge-info">{checkup.available_slots} slots</span></td>
+                    <td>{checkup.announcement}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {showModal && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Add Checkup Type</h3>
+              <button className="close-btn" onClick={() => setShowModal(false)}>&times;</button>
+            </div>
+            <form onSubmit={handleSubmit}>
+              <div className="form-group">
+                <label>Checkup Name *</label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label>Description</label>
+                <textarea
+                  rows="3"
+                  value={formData.description}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Add Checkup Type
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showScheduleModal && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Schedule Free Checkup</h3>
+              <button className="close-btn" onClick={() => setShowScheduleModal(false)}>&times;</button>
+            </div>
+            <form onSubmit={handleScheduleSubmit}>
+              <div className="form-group">
+                <label>Checkup Type *</label>
+                <select
+                  required
+                  value={scheduleData.checkup_type_id}
+                  onChange={(e) => setScheduleData({ ...scheduleData, checkup_type_id: e.target.value })}
+                >
+                  <option value="">Select Checkup Type</option>
+                  {checkupTypes.map((type) => (
+                    <option key={type.id} value={type.id}>{type.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={scheduleData.schedule_date}
+                    onChange={(e) => setScheduleData({ ...scheduleData, schedule_date: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Time *</label>
+                  <input
+                    type="time"
+                    required
+                    value={scheduleData.schedule_time}
+                    onChange={(e) => setScheduleData({ ...scheduleData, schedule_time: e.target.value })}
+                  />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Available Slots *</label>
+                <input
+                  type="number"
+                  required
+                  value={scheduleData.available_slots}
+                  onChange={(e) => setScheduleData({ ...scheduleData, available_slots: e.target.value })}
+                />
+              </div>
+              <div className="form-group">
+                <label>Announcement</label>
+                <textarea
+                  rows="3"
+                  value={scheduleData.announcement}
+                  onChange={(e) => setScheduleData({ ...scheduleData, announcement: e.target.value })}
+                  placeholder="Announcement to be shown to patients..."
+                />
+              </div>
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Schedule Free Checkup
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default Checkups;
