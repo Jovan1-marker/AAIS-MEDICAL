@@ -74,9 +74,30 @@ await pool.query(`
     username VARCHAR(100) UNIQUE NOT NULL,
     password VARCHAR(255) NOT NULL,
     full_name VARCHAR(200) NOT NULL,
+    email VARCHAR(100),
+    phone VARCHAR(50),
+    specialization VARCHAR(100),
     role VARCHAR(50) NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  );`);
+
+await pool.query(`
+  ALTER TABLE users 
+  ADD COLUMN IF NOT EXISTS email VARCHAR(100),
+  ADD COLUMN IF NOT EXISTS phone VARCHAR(50),
+  ADD COLUMN IF NOT EXISTS specialization VARCHAR(100);`);
+
+// Insert test personnel if none exists
+const checkPersonnel = await pool.query('SELECT COUNT(*) FROM users WHERE role != $1', ['patient']);
+if (parseInt(checkPersonnel.rows[0].count) === 0) {
+  const hashedPassword = await bcrypt.hash('password123', 10);
+  await pool.query(
+    'INSERT INTO users (full_name, username, password, email, phone, role, specialization) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+    ['Dr. Maria Santos', 'maria_santos', hashedPassword, 'maria.santos@school.edu', '+63-999-876-5432', 'doctor', 'General Medicine']
   );
+}
+
+await pool.query(`
 
   CREATE TABLE IF NOT EXISTS patients (
     id SERIAL PRIMARY KEY,
@@ -727,7 +748,7 @@ app.listen(PORT, '0.0.0.0', () => {
 // Personnel Management Endpoints
 app.get('/api/personnel', async (req, res) => {
   try {
-    const result = await db.query('SELECT id, full_name, username, email, phone, role, specialization, created_at FROM users WHERE role != $1 ORDER BY created_at DESC', ['patient']);
+    const result = await pool.query('SELECT id, full_name, username, email, phone, role, specialization, created_at FROM users WHERE role != $1 ORDER BY created_at DESC', ['patient']);
     res.json(result.rows);
   } catch (error) {
     console.error('Error fetching personnel:', error);
@@ -742,7 +763,7 @@ app.post('/api/personnel', async (req, res) => {
       return res.status(400).json({ message: 'Name, username, and password required' });
     }
     const hashedPassword = await bcrypt.hash(password, 10);
-    const result = await db.query(
+    const result = await pool.query(
       'INSERT INTO users (full_name, username, password, email, phone, role, specialization) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *',
       [full_name, username, hashedPassword, email || null, phone || null, role || 'staff', specialization || null]
     );
@@ -757,10 +778,25 @@ app.post('/api/personnel', async (req, res) => {
   }
 });
 
+app.put('/api/personnel/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { full_name, email, phone, role, specialization } = req.body;
+    const result = await pool.query(
+      'UPDATE users SET full_name = $1, email = $2, phone = $3, role = $4, specialization = $5 WHERE id = $6 RETURNING *',
+      [full_name, email || null, phone || null, role, specialization || null, id]
+    );
+    res.json({ success: true, message: 'Staff member updated successfully', user: result.rows[0] });
+  } catch (error) {
+    console.error('Error updating personnel:', error);
+    res.status(500).json({ message: 'Error updating staff member' });
+  }
+});
+
 app.delete('/api/personnel/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    await db.query('DELETE FROM users WHERE id = $1 AND role != $2', [id, 'patient']);
+    await pool.query('DELETE FROM users WHERE id = $1 AND role != $2', [id, 'patient']);
     res.json({ success: true, message: 'Staff member removed' });
   } catch (error) {
     console.error('Error deleting personnel:', error);

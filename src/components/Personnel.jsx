@@ -5,6 +5,7 @@ import axios from 'axios';
 function Personnel() {
   const [personnel, setPersonnel] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [selectedForDelete, setSelectedForDelete] = useState(new Set());
   const [noticeModal, setNoticeModal] = useState(null);
   const [formData, setFormData] = useState({
@@ -32,28 +33,76 @@ function Personnel() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (formData.role === 'doctor' && !formData.specialization) {
-      alert('Please specify specialization for doctors');
-      return;
+    if (editingId) {
+      // Update existing
+      if (formData.role === 'doctor' && !formData.specialization) {
+        alert('Please specify specialization for doctors');
+        return;
+      }
+      try {
+        await axios.put(`/api/personnel/${editingId}`, {
+          full_name: formData.full_name,
+          email: formData.email,
+          phone: formData.phone,
+          role: formData.role,
+          specialization: formData.specialization
+        });
+        setShowModal(false);
+        setEditingId(null);
+        setFormData({
+          full_name: '',
+          username: '',
+          password: '',
+          email: '',
+          phone: '',
+          role: 'staff',
+          specialization: ''
+        });
+        loadPersonnel();
+        alert('Staff member updated successfully');
+      } catch (error) {
+        console.error('Error updating personnel:', error);
+        alert(error.response?.data?.message || 'Error updating personnel');
+      }
+    } else {
+      // Add new
+      if (formData.role === 'doctor' && !formData.specialization) {
+        alert('Please specify specialization for doctors');
+        return;
+      }
+      try {
+        await axios.post('/api/personnel', formData);
+        setShowModal(false);
+        setFormData({
+          full_name: '',
+          username: '',
+          password: '',
+          email: '',
+          phone: '',
+          role: 'staff',
+          specialization: ''
+        });
+        loadPersonnel();
+        alert('New member added successfully');
+      } catch (error) {
+        console.error('Error adding personnel:', error);
+        alert(error.response?.data?.message || 'Error adding personnel');
+      }
     }
-    try {
-      await axios.post('/api/personnel', formData);
-      setShowModal(false);
-      setFormData({
-        full_name: '',
-        username: '',
-        password: '',
-        email: '',
-        phone: '',
-        role: 'staff',
-        specialization: ''
-      });
-      loadPersonnel();
-      alert('New member added successfully');
-    } catch (error) {
-      console.error('Error adding personnel:', error);
-      alert(error.response?.data?.message || 'Error adding personnel');
-    }
+  };
+
+  const handleEditClick = (person) => {
+    setEditingId(person.id);
+    setFormData({
+      full_name: person.full_name,
+      username: person.username,
+      password: '',
+      email: person.email || '',
+      phone: person.phone || '',
+      role: person.role,
+      specialization: person.specialization || ''
+    });
+    setShowModal(true);
   };
 
   const toggleSelectForDelete = (personId) => {
@@ -120,9 +169,21 @@ function Personnel() {
   return (
     <div>
       <div className="header">
-        <h2>Clinic Personnel & Staff</h2>
+        <h2>Personnel</h2>
         <div className="header-actions">
-          <button className="btn btn-primary" onClick={() => setShowModal(true)}>
+          <button className="btn btn-primary" onClick={() => {
+            setEditingId(null);
+            setFormData({
+              full_name: '',
+              username: '',
+              password: '',
+              email: '',
+              phone: '',
+              role: 'staff',
+              specialization: ''
+            });
+            setShowModal(true);
+          }}>
             <Plus size={20} />
             Add New Member
           </button>
@@ -168,7 +229,7 @@ function Personnel() {
                 <th>Role</th>
                 <th>Specialization</th>
                 <th>Joined</th>
-                <th>Action</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -199,7 +260,14 @@ function Personnel() {
                     </td>
                     <td>{person.specialization || '-'}</td>
                     <td>{new Date(person.created_at).toLocaleDateString()}</td>
-                    <td>
+                    <td style={{ display: 'flex', gap: '8px' }}>
+                      <button 
+                        className="btn btn-outline"
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                        onClick={() => handleEditClick(person)}
+                      >
+                        <Edit2 size={16} />
+                      </button>
                       <button 
                         className="btn btn-danger"
                         style={{ padding: '6px 12px', fontSize: '14px' }}
@@ -238,7 +306,7 @@ function Personnel() {
         <div className="modal-overlay">
           <div className="modal">
             <div className="modal-header">
-              <h3>Add New Staff Member</h3>
+              <h3>{editingId ? 'Edit Staff Member' : 'Add New Staff Member'}</h3>
               <button className="close-btn" onClick={() => setShowModal(false)}>&times;</button>
             </div>
             <form onSubmit={handleSubmit}>
@@ -277,26 +345,28 @@ function Personnel() {
                   />
                 </div>
               )}
-              <div className="form-row">
-                <div className="form-group">
-                  <label>Username *</label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.username}
-                    onChange={(e) => setFormData({ ...formData, username: e.target.value })}
-                  />
+              {!editingId && (
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Username *</label>
+                    <input
+                      type="text"
+                      required
+                      value={formData.username}
+                      onChange={(e) => setFormData({ ...formData, username: e.target.value })}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Password *</label>
+                    <input
+                      type="password"
+                      required
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    />
+                  </div>
                 </div>
-                <div className="form-group">
-                  <label>Password *</label>
-                  <input
-                    type="password"
-                    required
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  />
-                </div>
-              </div>
+              )}
               <div className="form-row">
                 <div className="form-group">
                   <label>Email</label>
@@ -316,7 +386,7 @@ function Personnel() {
                 </div>
               </div>
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                Add Staff Member
+                {editingId ? 'Update Staff Member' : 'Add Staff Member'}
               </button>
             </form>
           </div>
