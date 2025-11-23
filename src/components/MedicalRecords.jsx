@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Upload, FileText } from 'lucide-react';
+import { Plus, Upload, FileText, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function MedicalRecords() {
@@ -7,7 +7,9 @@ function MedicalRecords() {
   const [showOCRModal, setShowOCRModal] = useState(false);
   const [patients, setPatients] = useState([]);
   const [templates, setTemplates] = useState([]);
+  const [records, setRecords] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedPatient, setSelectedPatient] = useState('');
   const [formData, setFormData] = useState({
     patient_id: '',
     template_id: '',
@@ -19,6 +21,7 @@ function MedicalRecords() {
   useEffect(() => {
     loadPatients();
     loadTemplates();
+    loadRecords();
   }, []);
 
   const loadPatients = async () => {
@@ -39,6 +42,15 @@ function MedicalRecords() {
     }
   };
 
+  const loadRecords = async () => {
+    try {
+      const response = await axios.get('/api/medical-records');
+      setRecords(response.data);
+    } catch (error) {
+      console.error('Error loading records:', error);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
@@ -54,10 +66,24 @@ function MedicalRecords() {
         record_data: {},
         notes: ''
       });
+      loadRecords();
       alert('Medical record added successfully');
     } catch (error) {
       console.error('Error adding medical record:', error);
       alert('Error adding medical record');
+    }
+  };
+
+  const handleDeleteRecord = async (recordId) => {
+    if (window.confirm('Are you sure you want to delete this medical record?')) {
+      try {
+        await axios.delete(`/api/medical-records/${recordId}`);
+        loadRecords();
+        alert('Medical record deleted successfully');
+      } catch (error) {
+        console.error('Error deleting record:', error);
+        alert('Error deleting record');
+      }
     }
   };
 
