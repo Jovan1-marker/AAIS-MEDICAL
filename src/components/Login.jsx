@@ -42,7 +42,7 @@ function Login({ onLogin }) {
         boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)'
       }}>
         <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          <img src="/generated-icon.png" alt="School Logo" style={{
+          <img src="/school-logo.png" alt="Army's Integrated School Logo" style={{
             width: '100px',
             height: '100px',
             borderRadius: '50%',
@@ -51,6 +51,7 @@ function Login({ onLogin }) {
           }} />
           <h1 style={{ color: 'var(--dark-green)', marginBottom: '8px' }}>MIMS</h1>
           <p style={{ color: '#666' }}>Medical Information Management System</p>
+          <p style={{ color: '#999', fontSize: '12px', marginTop: '8px' }}>Army's Integrated School</p>
         </div>
 
         <form onSubmit={handleSubmit}>

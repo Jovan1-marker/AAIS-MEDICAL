@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Home, Users, Calendar, FileText, Activity, 
-  Clipboard, Clock, Bell, TrendingUp, LogOut 
+  Clipboard, Clock, Bell, TrendingUp, LogOut, UserCheck
 } from 'lucide-react';
 import axios from 'axios';
 import Login from './components/Login';
@@ -14,6 +14,7 @@ import Checkups from './components/Checkups';
 import WaitingList from './components/WaitingList';
 import News from './components/News';
 import DoctorSchedule from './components/DoctorSchedule';
+import Personnel from './components/Personnel';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('dashboard');
@@ -45,6 +46,7 @@ function App() {
 
   const navigation = [
     { id: 'dashboard', label: 'Dashboard', icon: Home },
+    { id: 'personnel', label: 'Personnel & Staff', icon: UserCheck },
     { id: 'patients', label: 'Patients', icon: Users },
     { id: 'appointments', label: 'Appointments', icon: Calendar },
     { id: 'records', label: 'Medical Records', icon: FileText },
@@ -59,6 +61,8 @@ function App() {
     switch (currentPage) {
       case 'dashboard':
         return <Dashboard />;
+      case 'personnel':
+        return <Personnel />;
       case 'patients':
         return <Patients />;
       case 'appointments':

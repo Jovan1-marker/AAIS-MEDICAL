@@ -723,3 +723,47 @@ app.delete('/api/appointments/:id', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`MIMS Server running on port ${PORT}`);
 });
+
+// Personnel Management Endpoints
+app.get('/api/personnel', async (req, res) => {
+  try {
+    const result = await db.query('SELECT id, full_name, username, email, phone, role, specialization, created_at FROM users WHERE role != $1 ORDER BY created_at DESC', ['patient']);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching personnel:', error);
+    res.status(500).json({ message: 'Error fetching personnel' });
+  }
+});
+
+app.post('/api/personnel', async (req, res) => {
+  try {
+    const { full_name, username, password, email, phone, role, specialization } = req.body;
+    if (!full_name || !username || !password) {
+      return res.status(400).json({ message: 'Name, username, and password required' });
+    }
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const result = await db.query(
+      'INSERT INTO users (full_name, username, password, email, phone, role, specialization) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *',
+      [full_name, username, hashedPassword, email || null, phone || null, role || 'staff', specialization || null]
+    );
+    res.json({ success: true, message: 'Staff member added successfully', user: result.rows[0] });
+  } catch (error) {
+    console.error('Error adding personnel:', error);
+    if (error.code === '23505') {
+      res.status(400).json({ message: 'Username already exists' });
+    } else {
+      res.status(500).json({ message: 'Error adding personnel' });
+    }
+  }
+});
+
+app.delete('/api/personnel/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    await db.query('DELETE FROM users WHERE id = $1 AND role != $2', [id, 'patient']);
+    res.json({ success: true, message: 'Staff member removed' });
+  } catch (error) {
+    console.error('Error deleting personnel:', error);
+    res.status(500).json({ message: 'Error removing staff member' });
+  }
+});
