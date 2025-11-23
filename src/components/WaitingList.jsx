@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Plus } from 'lucide-react';
+import { Clock, Plus, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function WaitingList() {
@@ -76,18 +76,27 @@ function WaitingList() {
     setSelectedForDelete(newSelected);
   };
 
-  const handleDeleteClick = () => {
+  const handleDeleteClick = (waitingId) => {
     setNoticeModal({
       type: 'confirm',
       title: 'Are you sure you want to remove this patient from waiting list?',
-      onConfirm: deleteSelected,
+      onConfirm: () => deleteWaiting([waitingId]),
       onCancel: () => setNoticeModal(null)
     });
   };
 
-  const deleteSelected = async () => {
+  const handleDeleteBulk = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: `Are you sure you want to remove ${selectedForDelete.size} patient(s) from waiting list?`,
+      onConfirm: () => deleteWaiting(Array.from(selectedForDelete)),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteWaiting = async (waitingIds) => {
     try {
-      for (const waitingId of selectedForDelete) {
+      for (const waitingId of waitingIds) {
         await axios.delete(`/api/waiting-list/${waitingId}`);
       }
       setNoticeModal({
@@ -128,7 +137,7 @@ function WaitingList() {
             Current Waiting List
           </h3>
           {selectedForDelete.size > 0 && (
-            <button className="btn btn-danger" onClick={handleDeleteClick}>
+            <button className="btn btn-danger" onClick={handleDeleteBulk}>
               Delete {selectedForDelete.size} selected
             </button>
           )}
@@ -159,12 +168,13 @@ function WaitingList() {
                 <th>Checkup Type</th>
                 <th>Preferred Date</th>
                 <th>Added On</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {waitingList.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '20px' }}>
                     No patients in waiting list
                   </td>
                 </tr>
@@ -184,6 +194,15 @@ function WaitingList() {
                     <td>{item.checkup_name}</td>
                     <td>{item.preferred_date ? new Date(item.preferred_date).toLocaleDateString() : 'Flexible'}</td>
                     <td>{new Date(item.created_at).toLocaleDateString()}</td>
+                    <td>
+                      <button 
+                        className="btn btn-danger"
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                        onClick={() => handleDeleteClick(item.id)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

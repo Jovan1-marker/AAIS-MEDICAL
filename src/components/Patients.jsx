@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Eye } from 'lucide-react';
+import { Plus, Eye, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Patients() {
@@ -68,18 +68,27 @@ function Patients() {
     setSelectedForDelete(newSelected);
   };
 
-  const handleDeleteClick = () => {
+  const handleDeleteClick = (patientId) => {
     setNoticeModal({
       type: 'confirm',
       title: 'Are you sure you want to delete this patient?',
-      onConfirm: deleteSelected,
+      onConfirm: () => deletePatients([patientId]),
       onCancel: () => setNoticeModal(null)
     });
   };
 
-  const deleteSelected = async () => {
+  const handleDeleteBulk = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: `Are you sure you want to delete ${selectedForDelete.size} patient(s)?`,
+      onConfirm: () => deletePatients(Array.from(selectedForDelete)),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deletePatients = async (patientIds) => {
     try {
-      for (const patientId of selectedForDelete) {
+      for (const patientId of patientIds) {
         await axios.delete(`/api/patients/${patientId}`);
       }
       setNoticeModal({
@@ -126,7 +135,7 @@ function Patients() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <h3>All Patients</h3>
           {selectedForDelete.size > 0 && (
-            <button className="btn btn-danger" onClick={handleDeleteClick}>
+            <button className="btn btn-danger" onClick={handleDeleteBulk}>
               Delete {selectedForDelete.size} selected
             </button>
           )}
@@ -171,13 +180,20 @@ function Patients() {
                   <td>{new Date(patient.date_of_birth).toLocaleDateString()}</td>
                   <td>{patient.contact_number}</td>
                   <td>{patient.email}</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: '8px' }}>
                     <button 
                       className="btn btn-outline" 
                       style={{ padding: '6px 12px', fontSize: '14px' }}
                       onClick={() => viewPatientDetails(patient.id)}
                     >
                       <Eye size={16} />
+                    </button>
+                    <button 
+                      className="btn btn-danger"
+                      style={{ padding: '6px 12px', fontSize: '14px' }}
+                      onClick={() => handleDeleteClick(patient.id)}
+                    >
+                      <Trash2 size={16} />
                     </button>
                   </td>
                 </tr>

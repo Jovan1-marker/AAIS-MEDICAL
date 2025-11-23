@@ -5,6 +5,8 @@ import axios from 'axios';
 function News() {
   const [news, setNews] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [selectedForDelete, setSelectedForDelete] = useState(new Set());
+  const [noticeModal, setNoticeModal] = useState(null);
   const [formData, setFormData] = useState({
     title: '',
     content: '',
@@ -42,16 +44,55 @@ function News() {
     }
   };
 
-  const handleDeleteNews = async (newsId) => {
-    if (window.confirm('Are you sure you want to delete this news post?')) {
-      try {
+  const toggleSelectForDelete = (newsId) => {
+    const newSelected = new Set(selectedForDelete);
+    if (newSelected.has(newsId)) {
+      newSelected.delete(newsId);
+    } else {
+      newSelected.add(newsId);
+    }
+    setSelectedForDelete(newSelected);
+  };
+
+  const handleDeleteClick = (newsId) => {
+    setNoticeModal({
+      type: 'confirm',
+      title: 'Are you sure you want to delete this news post?',
+      onConfirm: () => deleteNews([newsId]),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const handleDeleteBulk = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: `Are you sure you want to delete ${selectedForDelete.size} news post(s)?`,
+      onConfirm: () => deleteNews(Array.from(selectedForDelete)),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteNews = async (newsIds) => {
+    try {
+      for (const newsId of newsIds) {
         await axios.delete(`/api/news/${newsId}`);
-        loadNews();
-        alert('News post deleted successfully');
-      } catch (error) {
-        console.error('Error deleting news:', error);
-        alert('Error deleting news post');
       }
+      setNoticeModal({
+        type: 'success',
+        title: 'News post deleted successfully',
+        onClose: () => {
+          setNoticeModal(null);
+          setSelectedForDelete(new Set());
+          loadNews();
+        }
+      });
+    } catch (error) {
+      console.error('Error deleting news:', error);
+      setNoticeModal({
+        type: 'error',
+        title: 'Error deleting news post',
+        onClose: () => setNoticeModal(null)
+      });
     }
   };
 
@@ -68,10 +109,17 @@ function News() {
       </div>
 
       <div className="card">
-        <h3>
-          <Bell size={24} />
-          Latest News
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <h3>
+            <Bell size={24} />
+            Latest News
+          </h3>
+          {selectedForDelete.size > 0 && (
+            <button className="btn btn-danger" onClick={handleDeleteBulk}>
+              Delete {selectedForDelete.size} selected
+            </button>
+          )}
+        </div>
         <p style={{ marginBottom: '16px', color: '#666' }}>
           Clinic announcements and news updates. Facebook integration can be configured to automatically fetch posts.
         </p>
@@ -83,22 +131,30 @@ function News() {
             </div>
           ) : (
             news.map((item) => (
-              <div key={item.id} className="news-item">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '16px' }}>
-                  <div style={{ flex: 1 }}>
-                    <h4>{item.title}</h4>
-                    <p>{item.content}</p>
-                    <div className="news-meta">
-                      <span>Source: {item.source || 'Manual'}</span> • 
-                      <span> {new Date(item.posted_at).toLocaleString()}</span>
+              <div key={item.id} className={`news-item ${selectedForDelete.has(item.id) ? 'row-selected' : ''}`}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '16px', padding: '12px', borderRadius: '4px', background: selectedForDelete.has(item.id) ? '#e8f5e9' : 'transparent' }}>
+                  <div style={{ flex: 1, display: 'flex', gap: '12px' }}>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedForDelete.has(item.id)}
+                      onChange={() => toggleSelectForDelete(item.id)}
+                      style={{ marginTop: '4px' }}
+                    />
+                    <div style={{ flex: 1 }}>
+                      <h4>{item.title}</h4>
+                      <p>{item.content}</p>
+                      <div className="news-meta">
+                        <span>Source: {item.source || 'Manual'}</span> • 
+                        <span> {new Date(item.posted_at).toLocaleString()}</span>
+                      </div>
                     </div>
                   </div>
                   <button 
-                    className="btn btn-sm btn-danger"
-                    onClick={() => handleDeleteNews(item.id)}
+                    className="btn btn-danger"
                     style={{ padding: '6px 12px', fontSize: '14px', whiteSpace: 'nowrap' }}
+                    onClick={() => handleDeleteClick(item.id)}
                   >
-                    <Trash2 size={16} /> Delete
+                    <Trash2 size={16} />
                   </button>
                 </div>
               </div>
@@ -122,6 +178,24 @@ function News() {
           </ol>
         </div>
       </div>
+
+      {noticeModal && (
+        <div className="notice-overlay">
+          <div className="notice-modal">
+            <p>{noticeModal.title}</p>
+            <div className="notice-buttons">
+              {noticeModal.type === 'confirm' ? (
+                <>
+                  <button className="btn btn-primary" onClick={noticeModal.onConfirm}>OK</button>
+                  <button className="btn btn-outline" onClick={noticeModal.onCancel}>Cancel</button>
+                </>
+              ) : (
+                <button className="btn btn-primary" onClick={noticeModal.onClose}>OK</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-overlay">

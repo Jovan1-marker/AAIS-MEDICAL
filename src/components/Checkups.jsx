@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Activity } from 'lucide-react';
+import { Plus, Activity, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Checkups() {
@@ -101,18 +101,27 @@ function Checkups() {
     setSelectedScheduleDelete(newSelected);
   };
 
-  const handleDeleteCheckups = () => {
+  const handleDeleteCheckup = (checkupId) => {
     setNoticeModal({
       type: 'confirm',
       title: 'Are you sure you want to delete this checkup type?',
-      onConfirm: deleteCheckups,
+      onConfirm: () => deleteCheckups([checkupId]),
       onCancel: () => setNoticeModal(null)
     });
   };
 
-  const deleteCheckups = async () => {
+  const handleDeleteBulkCheckups = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: `Are you sure you want to delete ${selectedForDelete.size} checkup type(s)?`,
+      onConfirm: () => deleteCheckups(Array.from(selectedForDelete)),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteCheckups = async (checkupIds) => {
     try {
-      for (const checkupId of selectedForDelete) {
+      for (const checkupId of checkupIds) {
         await axios.delete(`/api/checkup-types/${checkupId}`);
       }
       setNoticeModal({
@@ -134,18 +143,27 @@ function Checkups() {
     }
   };
 
-  const handleDeleteSchedules = () => {
+  const handleDeleteSchedule = (scheduleId) => {
     setNoticeModal({
       type: 'confirm',
       title: 'Are you sure you want to delete this schedule?',
-      onConfirm: deleteSchedules,
+      onConfirm: () => deleteSchedules([scheduleId]),
       onCancel: () => setNoticeModal(null)
     });
   };
 
-  const deleteSchedules = async () => {
+  const handleDeleteBulkSchedules = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: `Are you sure you want to delete ${selectedScheduleDelete.size} schedule(s)?`,
+      onConfirm: () => deleteSchedules(Array.from(selectedScheduleDelete)),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteSchedules = async (scheduleIds) => {
     try {
-      for (const scheduleId of selectedScheduleDelete) {
+      for (const scheduleId of scheduleIds) {
         await axios.delete(`/api/free-checkups/${scheduleId}`);
       }
       setNoticeModal({
@@ -212,7 +230,7 @@ function Checkups() {
             Checkup Types
           </h3>
           {selectedForDelete.size > 0 && (
-            <button className="btn btn-danger" onClick={handleDeleteCheckups}>
+            <button className="btn btn-danger" onClick={handleDeleteBulkCheckups}>
               Delete {selectedForDelete.size} selected
             </button>
           )}
@@ -245,6 +263,7 @@ function Checkups() {
                 <th>Checkup Name</th>
                 <th>Description</th>
                 <th>Created</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -260,6 +279,15 @@ function Checkups() {
                   <td><strong>{checkup.name}</strong></td>
                   <td>{checkup.description}</td>
                   <td>{new Date(checkup.created_at).toLocaleDateString()}</td>
+                  <td>
+                    <button 
+                      className="btn btn-danger"
+                      style={{ padding: '6px 12px', fontSize: '14px' }}
+                      onClick={() => handleDeleteCheckup(checkup.id)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -271,7 +299,7 @@ function Checkups() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
           <h3>Scheduled Free Checkups</h3>
           {selectedScheduleDelete.size > 0 && (
-            <button className="btn btn-danger" onClick={handleDeleteSchedules}>
+            <button className="btn btn-danger" onClick={handleDeleteBulkSchedules}>
               Delete {selectedScheduleDelete.size} selected
             </button>
           )}
@@ -298,12 +326,13 @@ function Checkups() {
                 <th>Time</th>
                 <th>Available Slots</th>
                 <th>Announcement</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {freeCheckups.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>
                     No free checkups scheduled
                   </td>
                 </tr>
@@ -322,6 +351,15 @@ function Checkups() {
                     <td>{checkup.schedule_time}</td>
                     <td>{checkup.available_slots}</td>
                     <td>{checkup.announcement || '-'}</td>
+                    <td>
+                      <button 
+                        className="btn btn-danger"
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                        onClick={() => handleDeleteSchedule(checkup.id)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

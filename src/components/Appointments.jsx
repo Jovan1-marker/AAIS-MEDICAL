@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Calendar } from 'lucide-react';
+import { Plus, Calendar, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Appointments() {
@@ -93,18 +93,27 @@ function Appointments() {
     setSelectedForDelete(newSelected);
   };
 
-  const handleDeleteClick = () => {
+  const handleDeleteClick = (appointmentId) => {
     setNoticeModal({
       type: 'confirm',
       title: 'Are you sure you want to delete this appointment?',
-      onConfirm: deleteSelected,
+      onConfirm: () => deleteAppointments([appointmentId]),
       onCancel: () => setNoticeModal(null)
     });
   };
 
-  const deleteSelected = async () => {
+  const handleDeleteBulk = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: `Are you sure you want to delete ${selectedForDelete.size} appointment(s)?`,
+      onConfirm: () => deleteAppointments(Array.from(selectedForDelete)),
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteAppointments = async (appointmentIds) => {
     try {
-      for (const appointmentId of selectedForDelete) {
+      for (const appointmentId of appointmentIds) {
         await axios.delete(`/api/appointments/${appointmentId}`);
       }
       setNoticeModal({
@@ -151,7 +160,7 @@ function Appointments() {
             Appointments for {new Date(filterDate).toLocaleDateString()}
           </h3>
           {selectedForDelete.size > 0 && (
-            <button className="btn btn-danger" onClick={handleDeleteClick}>
+            <button className="btn btn-danger" onClick={handleDeleteBulk}>
               Delete {selectedForDelete.size} selected
             </button>
           )}
@@ -179,12 +188,13 @@ function Appointments() {
                 <th>Checkup Type</th>
                 <th>Doctor</th>
                 <th>Status</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {appointments.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="8" style={{ textAlign: 'center', padding: '20px' }}>
                     No appointments for this date
                   </td>
                 </tr>
@@ -211,6 +221,15 @@ function Appointments() {
                       }`}>
                         {appointment.status}
                       </span>
+                    </td>
+                    <td>
+                      <button 
+                        className="btn btn-danger"
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                        onClick={() => handleDeleteClick(appointment.id)}
+                      >
+                        <Trash2 size={16} />
+                      </button>
                     </td>
                   </tr>
                 ))
