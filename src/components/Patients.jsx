@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Eye, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Eye } from 'lucide-react';
 import axios from 'axios';
 
 function Patients() {
@@ -7,7 +7,7 @@ function Patients() {
   const [showModal, setShowModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [selectedForDelete, setSelectedForDelete] = useState(new Set());
-  const [deleteNotice, setDeleteNotice] = useState(null);
+  const [noticeModal, setNoticeModal] = useState(null);
   const [formData, setFormData] = useState({
     patient_id: '',
     first_name: '',
@@ -68,28 +68,37 @@ function Patients() {
     setSelectedForDelete(newSelected);
   };
 
-  const handleDeleteSelected = async () => {
-    const count = selectedForDelete.size;
-    setDeleteNotice({
-      action: 'delete',
-      count,
-      onConfirm: async () => {
-        try {
-          for (const patientId of selectedForDelete) {
-            await axios.delete(`/api/patients/${patientId}`);
-          }
-          setDeleteNotice(null);
+  const handleDeleteClick = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: 'Are you sure you want to delete this patient?',
+      onConfirm: deleteSelected,
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteSelected = async () => {
+    try {
+      for (const patientId of selectedForDelete) {
+        await axios.delete(`/api/patients/${patientId}`);
+      }
+      setNoticeModal({
+        type: 'success',
+        title: 'Patient deleted successfully',
+        onClose: () => {
+          setNoticeModal(null);
           setSelectedForDelete(new Set());
           loadPatients();
-        } catch (error) {
-          console.error('Error deleting patients:', error);
-          alert('Error deleting patients');
         }
-      },
-      onCancel: () => {
-        setDeleteNotice(null);
-      }
-    });
+      });
+    } catch (error) {
+      console.error('Error deleting patients:', error);
+      setNoticeModal({
+        type: 'error',
+        title: 'Error deleting patient',
+        onClose: () => setNoticeModal(null)
+      });
+    }
   };
 
   const viewPatientDetails = async (patientId) => {
@@ -113,20 +122,15 @@ function Patients() {
         </div>
       </div>
 
-      {selectedForDelete.size > 0 && (
-        <div className="delete-action-bar">
-          <span>{selectedForDelete.size} patient(s) selected</span>
-          <button className="btn btn-danger" onClick={handleDeleteSelected}>
-            <Trash2 size={18} /> Delete Selected
-          </button>
-          <button className="btn btn-outline" onClick={() => setSelectedForDelete(new Set())}>
-            Clear Selection
-          </button>
-        </div>
-      )}
-
       <div className="card">
-        <h3>All Patients</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <h3>All Patients</h3>
+          {selectedForDelete.size > 0 && (
+            <button className="btn btn-danger" onClick={handleDeleteClick}>
+              Delete {selectedForDelete.size} selected
+            </button>
+          )}
+        </div>
         <div className="table-container">
           <table>
             <thead>
@@ -183,19 +187,19 @@ function Patients() {
         </div>
       </div>
 
-      {deleteNotice && deleteNotice.action === 'delete' && (
-        <div className="delete-notice-overlay">
-          <div className="delete-notice">
-            <AlertCircle size={48} style={{ color: '#d32f2f', marginBottom: '16px' }} />
-            <h3>Delete {deleteNotice.count} patient(s)?</h3>
-            <p>This action cannot be undone. All associated records will be deleted.</p>
-            <div className="notice-actions">
-              <button className="btn btn-danger" onClick={deleteNotice.onConfirm}>
-                Confirm Delete
-              </button>
-              <button className="btn btn-outline" onClick={deleteNotice.onCancel}>
-                Cancel
-              </button>
+      {noticeModal && (
+        <div className="notice-overlay">
+          <div className="notice-modal">
+            <p>{noticeModal.title}</p>
+            <div className="notice-buttons">
+              {noticeModal.type === 'confirm' ? (
+                <>
+                  <button className="btn btn-primary" onClick={noticeModal.onConfirm}>OK</button>
+                  <button className="btn btn-outline" onClick={noticeModal.onCancel}>Cancel</button>
+                </>
+              ) : (
+                <button className="btn btn-primary" onClick={noticeModal.onClose}>OK</button>
+              )}
             </div>
           </div>
         </div>

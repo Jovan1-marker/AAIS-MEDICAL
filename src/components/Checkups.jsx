@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Activity, Trash2, AlertCircle } from 'lucide-react';
+import { Plus, Activity } from 'lucide-react';
 import axios from 'axios';
 
 function Checkups() {
@@ -9,7 +9,7 @@ function Checkups() {
   const [showScheduleModal, setShowScheduleModal] = useState(false);
   const [selectedForDelete, setSelectedForDelete] = useState(new Set());
   const [selectedScheduleDelete, setSelectedScheduleDelete] = useState(new Set());
-  const [deleteNotice, setDeleteNotice] = useState(null);
+  const [noticeModal, setNoticeModal] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     description: ''
@@ -101,52 +101,70 @@ function Checkups() {
     setSelectedScheduleDelete(newSelected);
   };
 
-  const handleDeleteSelectedCheckups = async () => {
-    const count = selectedForDelete.size;
-    setDeleteNotice({
-      action: 'delete_checkups',
-      count,
-      onConfirm: async () => {
-        try {
-          for (const checkupId of selectedForDelete) {
-            await axios.delete(`/api/checkup-types/${checkupId}`);
-          }
-          setDeleteNotice(null);
-          setSelectedForDelete(new Set());
-          loadCheckupTypes();
-        } catch (error) {
-          console.error('Error deleting checkups:', error);
-          alert('Error deleting checkup types');
-        }
-      },
-      onCancel: () => {
-        setDeleteNotice(null);
-      }
+  const handleDeleteCheckups = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: 'Are you sure you want to delete this checkup type?',
+      onConfirm: deleteCheckups,
+      onCancel: () => setNoticeModal(null)
     });
   };
 
-  const handleDeleteSelectedSchedules = async () => {
-    const count = selectedScheduleDelete.size;
-    setDeleteNotice({
-      action: 'delete_schedules',
-      count,
-      onConfirm: async () => {
-        try {
-          for (const scheduleId of selectedScheduleDelete) {
-            await axios.delete(`/api/free-checkups/${scheduleId}`);
-          }
-          setDeleteNotice(null);
+  const deleteCheckups = async () => {
+    try {
+      for (const checkupId of selectedForDelete) {
+        await axios.delete(`/api/checkup-types/${checkupId}`);
+      }
+      setNoticeModal({
+        type: 'success',
+        title: 'Checkup type deleted successfully',
+        onClose: () => {
+          setNoticeModal(null);
+          setSelectedForDelete(new Set());
+          loadCheckupTypes();
+        }
+      });
+    } catch (error) {
+      console.error('Error deleting checkups:', error);
+      setNoticeModal({
+        type: 'error',
+        title: 'Error deleting checkup type',
+        onClose: () => setNoticeModal(null)
+      });
+    }
+  };
+
+  const handleDeleteSchedules = () => {
+    setNoticeModal({
+      type: 'confirm',
+      title: 'Are you sure you want to delete this schedule?',
+      onConfirm: deleteSchedules,
+      onCancel: () => setNoticeModal(null)
+    });
+  };
+
+  const deleteSchedules = async () => {
+    try {
+      for (const scheduleId of selectedScheduleDelete) {
+        await axios.delete(`/api/free-checkups/${scheduleId}`);
+      }
+      setNoticeModal({
+        type: 'success',
+        title: 'Schedule deleted successfully',
+        onClose: () => {
+          setNoticeModal(null);
           setSelectedScheduleDelete(new Set());
           loadFreeCheckups();
-        } catch (error) {
-          console.error('Error deleting schedules:', error);
-          alert('Error deleting free checkup schedules');
         }
-      },
-      onCancel: () => {
-        setDeleteNotice(null);
-      }
-    });
+      });
+    } catch (error) {
+      console.error('Error deleting schedules:', error);
+      setNoticeModal({
+        type: 'error',
+        title: 'Error deleting schedule',
+        onClose: () => setNoticeModal(null)
+      });
+    }
   };
 
   const createDefaultCheckups = async () => {
@@ -187,23 +205,18 @@ function Checkups() {
         </div>
       </div>
 
-      {selectedForDelete.size > 0 && (
-        <div className="delete-action-bar">
-          <span>{selectedForDelete.size} checkup type(s) selected</span>
-          <button className="btn btn-danger" onClick={handleDeleteSelectedCheckups}>
-            <Trash2 size={18} /> Delete Selected
-          </button>
-          <button className="btn btn-outline" onClick={() => setSelectedForDelete(new Set())}>
-            Clear Selection
-          </button>
-        </div>
-      )}
-
       <div className="card">
-        <h3>
-          <Activity size={24} />
-          Checkup Types
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <h3>
+            <Activity size={24} />
+            Checkup Types
+          </h3>
+          {selectedForDelete.size > 0 && (
+            <button className="btn btn-danger" onClick={handleDeleteCheckups}>
+              Delete {selectedForDelete.size} selected
+            </button>
+          )}
+        </div>
         {checkupTypes.length === 0 && (
           <div style={{ padding: '20px', textAlign: 'center' }}>
             <p style={{ marginBottom: '16px', color: '#666' }}>No checkup types available</p>
@@ -254,20 +267,15 @@ function Checkups() {
         </div>
       </div>
 
-      {selectedScheduleDelete.size > 0 && (
-        <div className="delete-action-bar">
-          <span>{selectedScheduleDelete.size} schedule(s) selected</span>
-          <button className="btn btn-danger" onClick={handleDeleteSelectedSchedules}>
-            <Trash2 size={18} /> Delete Selected
-          </button>
-          <button className="btn btn-outline" onClick={() => setSelectedScheduleDelete(new Set())}>
-            Clear Selection
-          </button>
-        </div>
-      )}
-
       <div className="card">
-        <h3>Scheduled Free Checkups</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+          <h3>Scheduled Free Checkups</h3>
+          {selectedScheduleDelete.size > 0 && (
+            <button className="btn btn-danger" onClick={handleDeleteSchedules}>
+              Delete {selectedScheduleDelete.size} selected
+            </button>
+          )}
+        </div>
         <div className="table-container">
           <table>
             <thead>
@@ -322,19 +330,19 @@ function Checkups() {
         </div>
       </div>
 
-      {deleteNotice && (
-        <div className="delete-notice-overlay">
-          <div className="delete-notice">
-            <AlertCircle size={48} style={{ color: '#d32f2f', marginBottom: '16px' }} />
-            <h3>Delete {deleteNotice.count} item(s)?</h3>
-            <p>This action cannot be undone.</p>
-            <div className="notice-actions">
-              <button className="btn btn-danger" onClick={deleteNotice.onConfirm}>
-                Confirm Delete
-              </button>
-              <button className="btn btn-outline" onClick={deleteNotice.onCancel}>
-                Cancel
-              </button>
+      {noticeModal && (
+        <div className="notice-overlay">
+          <div className="notice-modal">
+            <p>{noticeModal.title}</p>
+            <div className="notice-buttons">
+              {noticeModal.type === 'confirm' ? (
+                <>
+                  <button className="btn btn-primary" onClick={noticeModal.onConfirm}>OK</button>
+                  <button className="btn btn-outline" onClick={noticeModal.onCancel}>Cancel</button>
+                </>
+              ) : (
+                <button className="btn btn-primary" onClick={noticeModal.onClose}>OK</button>
+              )}
             </div>
           </div>
         </div>

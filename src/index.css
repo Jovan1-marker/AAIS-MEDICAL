@@ -494,3 +494,63 @@ input[type="checkbox"] {
 .btn-danger:hover {
   background-color: #b71c1c;
 }
+.notice-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1001;
+}
+
+.notice-modal {
+  background-color: var(--white);
+  border-radius: 12px;
+  padding: 32px;
+  text-align: center;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  max-width: 400px;
+  width: 90%;
+}
+
+.notice-modal p {
+  color: var(--black);
+  font-size: 16px;
+  margin-bottom: 24px;
+  line-height: 1.6;
+}
+
+.notice-buttons {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.notice-buttons .btn {
+  flex: 1;
+  min-width: 100px;
+}
+
+.row-selected {
+  background-color: #e8f5e9 !important;
+}
+
+input[type="checkbox"] {
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+}
+
+.btn-danger {
+  background-color: #d32f2f;
+  color: white;
+  border: none;
+}
+
+.btn-danger:hover {
+  background-color: #b71c1c;
+}
