@@ -2,6 +2,7 @@
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  user-select: none;
 }
 
 :root {
@@ -291,6 +292,7 @@ tbody td {
   border-radius: 8px;
   font-size: 14px;
   transition: border-color 0.3s;
+  user-select: text;
 }
 
 .form-group input:focus,
