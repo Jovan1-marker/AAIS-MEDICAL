@@ -10,6 +10,9 @@ function DoctorSchedule() {
 
   useEffect(() => {
     loadDoctors();
+    // Reload doctors every 3 seconds to catch newly added doctors
+    const interval = setInterval(loadDoctors, 3000);
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
