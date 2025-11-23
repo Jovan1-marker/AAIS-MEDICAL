@@ -193,6 +193,18 @@ await pool.query(`
     fb_post_id VARCHAR(200),
     posted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE TABLE IF NOT EXISTS doctor_availability (
+    id SERIAL PRIMARY KEY,
+    doctor_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    date DATE NOT NULL,
+    start_time TIME DEFAULT '09:00',
+    end_time TIME DEFAULT '17:00',
+    is_available BOOLEAN DEFAULT true,
+    notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(doctor_id, date)
+  );
 `);
 
 console.log('Database tables initialized');
@@ -416,7 +428,7 @@ app.post('/api/medical-records', async (req, res) => {
 
 app.get('/api/appointments', async (req, res) => {
   try {
-    const { date, doctor_id } = req.query;
+    const { date, doctor_id, start_date, end_date } = req.query;
     let query = `
       SELECT a.*, 
         p.first_name || ' ' || p.last_name as patient_name,
@@ -813,5 +825,43 @@ app.delete('/api/personnel/:id', async (req, res) => {
   } catch (error) {
     console.error('Error deleting personnel:', error);
     res.status(500).json({ message: 'Error removing staff member' });
+  }
+});
+
+// Doctor Availability Endpoints
+app.get('/api/doctor-availability/:doctorId', async (req, res) => {
+  try {
+    const { doctorId } = req.params;
+    const currentMonth = new Date();
+    const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1).toISOString().split('T')[0];
+    const monthEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).toISOString().split('T')[0];
+    
+    const result = await pool.query(
+      'SELECT * FROM doctor_availability WHERE doctor_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date',
+      [doctorId, monthStart, monthEnd]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error fetching availability:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/doctor-availability', async (req, res) => {
+  try {
+    const { doctor_id, date, start_time, end_time, is_available, notes } = req.body;
+    
+    const result = await pool.query(
+      `INSERT INTO doctor_availability (doctor_id, date, start_time, end_time, is_available, notes) 
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (doctor_id, date) DO UPDATE SET 
+       start_time = $3, end_time = $4, is_available = $5, notes = $6
+       RETURNING *`,
+      [doctor_id, date, start_time, end_time, is_available, notes]
+    );
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error('Error saving availability:', error);
+    res.status(500).json({ error: error.message });
   }
 });

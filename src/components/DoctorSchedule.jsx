@@ -1,16 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock } from 'lucide-react';
+import { Calendar, Clock, Edit2, ChevronLeft, ChevronRight } from 'lucide-react';
 import axios from 'axios';
 
 function DoctorSchedule() {
   const [appointments, setAppointments] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState('');
-  const [selectedWeek, setSelectedWeek] = useState(getWeekDates());
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(null);
+  const [doctorAvailability, setDoctorAvailability] = useState({});
+  const [editData, setEditData] = useState({
+    start_time: '09:00',
+    end_time: '17:00',
+    is_available: true,
+    notes: ''
+  });
 
   useEffect(() => {
     loadDoctors();
-    // Reload doctors every 3 seconds to catch newly added doctors
     const interval = setInterval(loadDoctors, 3000);
     return () => clearInterval(interval);
   }, []);
@@ -18,25 +26,15 @@ function DoctorSchedule() {
   useEffect(() => {
     if (selectedDoctor) {
       loadAppointments();
+      loadDoctorAvailability();
     }
-  }, [selectedDoctor, selectedWeek]);
-
-  function getWeekDates() {
-    const today = new Date();
-    const dates = [];
-    for (let i = 0; i < 7; i++) {
-      const date = new Date(today);
-      date.setDate(today.getDate() + i);
-      dates.push(date.toISOString().split('T')[0]);
-    }
-    return dates;
-  }
+  }, [selectedDoctor, currentMonth]);
 
   const loadDoctors = async () => {
     try {
       const response = await axios.get('/api/doctors');
       setDoctors(response.data);
-      if (response.data.length > 0) {
+      if (response.data.length > 0 && !selectedDoctor) {
         setSelectedDoctor(response.data[0].id);
       }
     } catch (error) {
@@ -46,15 +44,17 @@ function DoctorSchedule() {
 
   const loadAppointments = async () => {
     try {
-      const allAppointments = await Promise.all(
-        selectedWeek.map(date =>
-          axios.get(`/api/appointments?date=${date}&doctor_id=${selectedDoctor}`)
-        )
-      );
+      const monthStart = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1).toISOString().split('T')[0];
+      const monthEnd = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0).toISOString().split('T')[0];
+      
+      const response = await axios.get(`/api/appointments?doctor_id=${selectedDoctor}&start_date=${monthStart}&end_date=${monthEnd}`);
       
       const grouped = {};
-      allAppointments.forEach((res, index) => {
-        grouped[selectedWeek[index]] = res.data;
+      response.data.forEach(appt => {
+        if (!grouped[appt.appointment_date]) {
+          grouped[appt.appointment_date] = [];
+        }
+        grouped[appt.appointment_date].push(appt);
       });
       
       setAppointments(grouped);
@@ -63,8 +63,93 @@ function DoctorSchedule() {
     }
   };
 
+  const loadDoctorAvailability = async () => {
+    try {
+      const response = await axios.get(`/api/doctor-availability/${selectedDoctor}`);
+      const availability = {};
+      response.data.forEach(av => {
+        availability[av.date] = av;
+      });
+      setDoctorAvailability(availability);
+    } catch (error) {
+      console.error('Error loading availability:', error);
+    }
+  };
+
+  const handleDateClick = (date) => {
+    const dateStr = date.toISOString().split('T')[0];
+    const existing = doctorAvailability[dateStr];
+    
+    setSelectedDate(dateStr);
+    setEditData({
+      start_time: existing?.start_time || '09:00',
+      end_time: existing?.end_time || '17:00',
+      is_available: existing?.is_available !== false ? true : false,
+      notes: existing?.notes || ''
+    });
+    setShowEditModal(true);
+  };
+
+  const handleSaveAvailability = async () => {
+    try {
+      if (!selectedDate || !selectedDoctor) return;
+      
+      await axios.post('/api/doctor-availability', {
+        doctor_id: selectedDoctor,
+        date: selectedDate,
+        start_time: editData.start_time,
+        end_time: editData.end_time,
+        is_available: editData.is_available,
+        notes: editData.notes
+      });
+
+      setShowEditModal(false);
+      loadDoctorAvailability();
+      alert('Schedule updated successfully!');
+    } catch (error) {
+      console.error('Error saving availability:', error);
+      alert('Error saving availability');
+    }
+  };
+
+  const getDaysInMonth = (date) => {
+    return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+  };
+
+  const getFirstDayOfMonth = (date) => {
+    return new Date(date.getFullYear(), date.getMonth(), 1).getDay();
+  };
+
+  const generateCalendarDays = () => {
+    const daysInMonth = getDaysInMonth(currentMonth);
+    const firstDay = getFirstDayOfMonth(currentMonth);
+    const days = [];
+
+    for (let i = 0; i < firstDay; i++) {
+      days.push(null);
+    }
+
+    for (let i = 1; i <= daysInMonth; i++) {
+      days.push(new Date(currentMonth.getFullYear(), currentMonth.getMonth(), i));
+    }
+
+    return days;
+  };
+
+  const monthName = currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  const calendarDays = generateCalendarDays();
+  const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
   const getAppointmentsForDate = (date) => {
-    return appointments[date] || [];
+    if (!date) return [];
+    const dateStr = date.toISOString().split('T')[0];
+    return appointments[dateStr] || [];
+  };
+
+  const getAvailabilityForDate = (date) => {
+    if (!date) return null;
+    const dateStr = date.toISOString().split('T')[0];
+    return doctorAvailability[dateStr];
   };
 
   return (
@@ -103,138 +188,234 @@ function DoctorSchedule() {
           </p>
         </div>
       ) : (
-        <div className="card">
-          <h3>
-            <Calendar size={24} />
-            Weekly Schedule Overview
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginTop: '20px' }}>
-            {selectedWeek.map((date) => {
-              const dateObj = new Date(date);
-              const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-              const dayNum = dateObj.getDate();
-              const monthName = dateObj.toLocaleDateString('en-US', { month: 'short' });
-              const dayAppointments = getAppointmentsForDate(date);
-              
-              return (
-                <div 
-                  key={date} 
-                  style={{
-                    background: 'var(--gray)',
-                    borderRadius: '12px',
-                    padding: '16px',
-                    border: '2px solid var(--border)',
-                    transition: 'all 0.3s'
-                  }}
-                >
-                  <div style={{ 
-                    textAlign: 'center', 
-                    marginBottom: '12px',
-                    paddingBottom: '12px',
-                    borderBottom: '2px solid var(--gold)'
-                  }}>
-                    <div style={{ fontSize: '14px', color: '#666', fontWeight: '600' }}>{dayName}</div>
-                    <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--dark-green)' }}>
-                      {dayNum}
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#666' }}>{monthName}</div>
-                  </div>
-                  
-                  <div style={{ fontSize: '14px' }}>
-                    {dayAppointments.length === 0 ? (
-                      <div style={{ textAlign: 'center', color: '#999', padding: '12px 0' }}>
-                        No appointments
-                      </div>
-                    ) : (
-                      <div>
+        <>
+          <div className="card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <h3>
+                <Calendar size={24} />
+                Monthly Schedule - {monthName}
+              </h3>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button className="btn btn-outline" onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1))}>
+                  <ChevronLeft size={18} />
+                </button>
+                <button className="btn btn-outline" onClick={() => setCurrentMonth(new Date())}>
+                  Today
+                </button>
+                <button className="btn btn-outline" onClick={() => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1))}>
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div style={{ 
+              display: 'grid', 
+              gridTemplateColumns: 'repeat(7, 1fr)', 
+              gap: '8px',
+              padding: '16px',
+              background: 'var(--white)',
+              borderRadius: '12px'
+            }}>
+              {dayLabels.map(day => (
+                <div key={day} style={{ textAlign: 'center', fontWeight: '600', color: 'var(--dark-green)', padding: '12px' }}>
+                  {day}
+                </div>
+              ))}
+
+              {calendarDays.map((date, idx) => {
+                const dayAppts = getAppointmentsForDate(date);
+                const availability = getAvailabilityForDate(date);
+                const isToday = date && new Date().toDateString() === date.toDateString();
+
+                return (
+                  <div
+                    key={idx}
+                    onClick={() => date && handleDateClick(date)}
+                    style={{
+                      minHeight: '100px',
+                      padding: '8px',
+                      borderRadius: '8px',
+                      background: date ? (isToday ? '#e8f5e9' : 'var(--gray)') : 'transparent',
+                      border: date ? '2px solid var(--border)' : 'none',
+                      cursor: date ? 'pointer' : 'default',
+                      transition: 'all 0.3s',
+                      position: 'relative',
+                      overflow: 'hidden'
+                    }}
+                    onMouseEnter={(e) => {
+                      if (date) e.currentTarget.style.borderColor = 'var(--dark-green)';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (date) e.currentTarget.style.borderColor = 'var(--border)';
+                    }}
+                  >
+                    {date && (
+                      <>
                         <div style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          gap: '6px',
-                          marginBottom: '8px',
+                          fontSize: '14px', 
+                          fontWeight: '600', 
                           color: 'var(--dark-green)',
-                          fontWeight: '600'
+                          marginBottom: '4px'
                         }}>
-                          <Clock size={16} />
-                          <span>{dayAppointments.length} appointments</span>
+                          {date.getDate()}
                         </div>
-                        {dayAppointments.slice(0, 3).map((appt) => (
-                          <div 
-                            key={appt.id}
-                            style={{
-                              background: 'var(--white)',
-                              padding: '8px',
-                              borderRadius: '6px',
-                              marginBottom: '6px',
-                              fontSize: '12px'
-                            }}
-                          >
-                            <div style={{ fontWeight: '600', color: 'var(--dark-green)' }}>
-                              {appt.appointment_time}
-                            </div>
-                            <div style={{ color: '#666' }}>{appt.patient_name}</div>
-                            <div style={{ fontSize: '11px', color: '#999' }}>{appt.checkup_name}</div>
-                          </div>
-                        ))}
-                        {dayAppointments.length > 3 && (
-                          <div style={{ textAlign: 'center', fontSize: '12px', color: '#666', marginTop: '8px' }}>
-                            +{dayAppointments.length - 3} more
+
+                        {availability && (
+                          <div style={{ 
+                            fontSize: '10px', 
+                            color: availability.is_available ? '#4caf50' : '#f44336',
+                            fontWeight: '600',
+                            marginBottom: '4px'
+                          }}>
+                            {availability.is_available ? '✓ Available' : '✗ Not Available'}
                           </div>
                         )}
-                      </div>
+
+                        {dayAppts.length > 0 && (
+                          <div style={{ 
+                            fontSize: '11px', 
+                            color: '#666',
+                            marginBottom: '4px'
+                          }}>
+                            {dayAppts.length} appt{dayAppts.length > 1 ? 's' : ''}
+                          </div>
+                        )}
+
+                        <button 
+                          style={{
+                            position: 'absolute',
+                            bottom: '4px',
+                            right: '4px',
+                            background: 'var(--dark-green)',
+                            color: 'white',
+                            border: 'none',
+                            borderRadius: '4px',
+                            padding: '4px',
+                            cursor: 'pointer',
+                            fontSize: '11px'
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDateClick(date);
+                          }}
+                        >
+                          <Edit2 size={12} />
+                        </button>
+                      </>
                     )}
                   </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="card">
+            <h3>Upcoming Appointments</h3>
+            <div className="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Patient</th>
+                    <th>Checkup Type</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(appointments).flatMap(([date, appts]) =>
+                    appts.map((appt) => (
+                      <tr key={appt.id}>
+                        <td>{new Date(date).toLocaleDateString()}</td>
+                        <td>{appt.appointment_time}</td>
+                        <td>{appt.patient_name}</td>
+                        <td>{appt.checkup_name}</td>
+                        <td>
+                          <span className={`badge badge-${
+                            appt.status === 'completed' ? 'success' :
+                            appt.status === 'scheduled' ? 'info' :
+                            appt.status === 'cancelled' ? 'danger' : 'warning'
+                          }`}>
+                            {appt.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                  {Object.keys(appointments).length === 0 && (
+                    <tr>
+                      <td colSpan="5" style={{ textAlign: 'center', padding: '20px' }}>
+                        No appointments scheduled
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
+      )}
+
+      {showEditModal && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Edit Doctor Availability</h3>
+              <button className="close-btn" onClick={() => setShowEditModal(false)}>&times;</button>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); handleSaveAvailability(); }}>
+              <div className="form-group">
+                <label>Date: {selectedDate}</label>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Start Time</label>
+                  <input
+                    type="time"
+                    value={editData.start_time}
+                    onChange={(e) => setEditData({ ...editData, start_time: e.target.value })}
+                  />
                 </div>
-              );
-            })}
+                <div className="form-group">
+                  <label>End Time</label>
+                  <input
+                    type="time"
+                    value={editData.end_time}
+                    onChange={(e) => setEditData({ ...editData, end_time: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    type="checkbox"
+                    checked={editData.is_available}
+                    onChange={(e) => setEditData({ ...editData, is_available: e.target.checked })}
+                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  />
+                  <span>Appointments Available</span>
+                </label>
+              </div>
+
+              <div className="form-group">
+                <label>Notes</label>
+                <textarea
+                  rows="3"
+                  value={editData.notes}
+                  onChange={(e) => setEditData({ ...editData, notes: e.target.value })}
+                  placeholder="e.g., Half day, On call, etc."
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Save Schedule
+              </button>
+            </form>
           </div>
         </div>
       )}
-
-      <div className="card">
-        <h3>Upcoming Appointments</h3>
-        <div className="table-container">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Time</th>
-                <th>Patient</th>
-                <th>Checkup Type</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(appointments).flatMap(([date, appts]) =>
-                appts.map((appt) => (
-                  <tr key={appt.id}>
-                    <td>{new Date(date).toLocaleDateString()}</td>
-                    <td>{appt.appointment_time}</td>
-                    <td>{appt.patient_name}</td>
-                    <td>{appt.checkup_name}</td>
-                    <td>
-                      <span className={`badge badge-${
-                        appt.status === 'completed' ? 'success' :
-                        appt.status === 'scheduled' ? 'info' :
-                        appt.status === 'cancelled' ? 'danger' : 'warning'
-                      }`}>
-                        {appt.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-              {Object.keys(appointments).length === 0 && (
-                <tr>
-                  <td colSpan="5" style={{ textAlign: 'center', padding: '20px' }}>
-                    No appointments scheduled
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }
