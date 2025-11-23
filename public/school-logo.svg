@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#2d5f3f;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#1a3a26;stop-opacity:1" />
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="95" fill="url(#grad1)" stroke="#fff" stroke-width="2"/>
+  <path d="M 100 30 L 140 70 L 130 70 L 130 140 L 70 140 L 70 70 L 60 70 Z" fill="#fff"/>
+  <circle cx="100" cy="95" r="12" fill="#2d5f3f"/>
+  <rect x="85" y="125" width="30" height="20" fill="#2d5f3f"/>
+  <text x="100" y="160" font-family="Arial, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#2d5f3f">SCHOOL</text>
+</svg>

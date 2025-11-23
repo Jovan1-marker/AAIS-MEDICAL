@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Bell, Plus } from 'lucide-react';
+import { Bell, Plus, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function News() {
@@ -42,6 +42,19 @@ function News() {
     }
   };
 
+  const handleDeleteNews = async (newsId) => {
+    if (window.confirm('Are you sure you want to delete this news post?')) {
+      try {
+        await axios.delete(`/api/news/${newsId}`);
+        loadNews();
+        alert('News post deleted successfully');
+      } catch (error) {
+        console.error('Error deleting news:', error);
+        alert('Error deleting news post');
+      }
+    }
+  };
+
   return (
     <div>
       <div className="header">
@@ -71,11 +84,22 @@ function News() {
           ) : (
             news.map((item) => (
               <div key={item.id} className="news-item">
-                <h4>{item.title}</h4>
-                <p>{item.content}</p>
-                <div className="news-meta">
-                  <span>Source: {item.source || 'Manual'}</span> • 
-                  <span> {new Date(item.posted_at).toLocaleString()}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '16px' }}>
+                  <div style={{ flex: 1 }}>
+                    <h4>{item.title}</h4>
+                    <p>{item.content}</p>
+                    <div className="news-meta">
+                      <span>Source: {item.source || 'Manual'}</span> • 
+                      <span> {new Date(item.posted_at).toLocaleString()}</span>
+                    </div>
+                  </div>
+                  <button 
+                    className="btn btn-sm btn-danger"
+                    onClick={() => handleDeleteNews(item.id)}
+                    style={{ padding: '6px 12px', fontSize: '14px', whiteSpace: 'nowrap' }}
+                  >
+                    <Trash2 size={16} /> Delete
+                  </button>
                 </div>
               </div>
             ))

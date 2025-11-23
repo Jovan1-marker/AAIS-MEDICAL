@@ -9,7 +9,7 @@ function MedicalRecords() {
   const [templates, setTemplates] = useState([]);
   const [records, setRecords] = useState([]);
   const [selectedFile, setSelectedFile] = useState(null);
-  const [selectedPatient, setSelectedPatient] = useState('');
+
   const [formData, setFormData] = useState({
     patient_id: '',
     template_id: '',
@@ -94,11 +94,11 @@ function MedicalRecords() {
       return;
     }
 
-    const formData = new FormData();
-    formData.append('image', selectedFile);
+    const uploadFormData = new FormData();
+    uploadFormData.append('image', selectedFile);
 
     try {
-      const response = await axios.post('/api/upload-image', formData, {
+      const response = await axios.post('/api/upload-image', uploadFormData, {
         headers: { 'Content-Type': 'multipart/form-data' }
       });
       alert(response.data.message);
@@ -108,6 +108,16 @@ function MedicalRecords() {
       console.error('Error uploading image:', error);
       alert('Error uploading image');
     }
+  };
+
+  const getPatientName = (patientId) => {
+    const patient = patients.find(p => p.id == patientId);
+    return patient ? `${patient.first_name} ${patient.last_name}` : 'Unknown Patient';
+  };
+
+  const getTemplateName = (templateId) => {
+    const template = templates.find(t => t.id == templateId);
+    return template ? template.name : 'Unknown Template';
   };
 
   return (
@@ -131,9 +141,49 @@ function MedicalRecords() {
           <FileText size={24} />
           Digital Medical Records
         </h3>
-        <p style={{ padding: '20px', textAlign: 'center', color: '#666' }}>
+        <p style={{ marginBottom: '16px', color: '#666' }}>
           Create new medical records using templates or upload old paper records to convert them to digital format.
         </p>
+        
+        {records.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
+            <FileText size={48} style={{ marginBottom: '16px', opacity: 0.5 }} />
+            <p>No medical records yet. Create one to get started.</p>
+          </div>
+        ) : (
+          <div className="table-container">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Record Type</th>
+                  <th>Date</th>
+                  <th>Notes</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {records.map((record) => (
+                  <tr key={record.id}>
+                    <td>{getPatientName(record.patient_id)}</td>
+                    <td><span className="badge badge-info">{getTemplateName(record.template_id)}</span></td>
+                    <td>{new Date(record.record_date).toLocaleDateString()}</td>
+                    <td>{record.notes || '-'}</td>
+                    <td>
+                      <button 
+                        className="btn btn-sm btn-danger"
+                        onClick={() => handleDeleteRecord(record.id)}
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                      >
+                        <Trash2 size={16} /> Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {showModal && (
@@ -160,16 +210,16 @@ function MedicalRecords() {
                 </select>
               </div>
               <div className="form-group">
-                <label>Template *</label>
+                <label>Record Type (Template) *</label>
                 <select
                   required
                   value={formData.template_id}
                   onChange={(e) => setFormData({ ...formData, template_id: e.target.value })}
                 >
-                  <option value="">Select Template</option>
+                  <option value="">Select Record Type</option>
                   {templates.map((template) => (
                     <option key={template.id} value={template.id}>
-                      {template.name}
+                      {template.name} ({template.template_type})
                     </option>
                   ))}
                 </select>
@@ -208,7 +258,7 @@ function MedicalRecords() {
               <button className="close-btn" onClick={() => setShowOCRModal(false)}>&times;</button>
             </div>
             <form onSubmit={handleFileUpload}>
-              <div className="upload-area" onClick={() => document.getElementById('file-input').click()}>
+              <div className="upload-area" onClick={() => document.getElementById('file-input').click()} style={{ cursor: 'pointer' }}>
                 <Upload size={48} style={{ color: 'var(--light-green)', marginBottom: '16px' }} />
                 <p style={{ fontSize: '16px', marginBottom: '8px' }}>
                   {selectedFile ? selectedFile.name : 'Click to upload image of old record'}
@@ -221,6 +271,7 @@ function MedicalRecords() {
                   type="file"
                   accept="image/*"
                   onChange={(e) => setSelectedFile(e.target.files[0])}
+                  style={{ display: 'none' }}
                 />
               </div>
               <p style={{ fontSize: '14px', color: '#666', marginTop: '16px' }}>
