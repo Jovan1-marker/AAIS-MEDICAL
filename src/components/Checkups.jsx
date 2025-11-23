@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Activity, Trash2 } from 'lucide-react';
+import { Plus, Activity, Trash2, AlertCircle } from 'lucide-react';
 import axios from 'axios';
 
 function Checkups() {
@@ -7,6 +7,9 @@ function Checkups() {
   const [freeCheckups, setFreeCheckups] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
+  const [selectedForDelete, setSelectedForDelete] = useState(new Set());
+  const [selectedScheduleDelete, setSelectedScheduleDelete] = useState(new Set());
+  const [deleteNotice, setDeleteNotice] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     description: ''
@@ -78,30 +81,72 @@ function Checkups() {
     }
   };
 
-  const handleDeleteCheckup = async (checkupId) => {
-    if (window.confirm('Are you sure you want to delete this checkup type?')) {
-      try {
-        await axios.delete(`/api/checkup-types/${checkupId}`);
-        loadCheckupTypes();
-        alert('Checkup type deleted successfully');
-      } catch (error) {
-        console.error('Error deleting checkup:', error);
-        alert('Error deleting checkup type');
-      }
+  const toggleSelectForDelete = (checkupId) => {
+    const newSelected = new Set(selectedForDelete);
+    if (newSelected.has(checkupId)) {
+      newSelected.delete(checkupId);
+    } else {
+      newSelected.add(checkupId);
     }
+    setSelectedForDelete(newSelected);
   };
 
-  const handleDeleteFreeCheckup = async (checkupId) => {
-    if (window.confirm('Are you sure you want to delete this scheduled free checkup?')) {
-      try {
-        await axios.delete(`/api/free-checkups/${checkupId}`);
-        loadFreeCheckups();
-        alert('Free checkup schedule deleted successfully');
-      } catch (error) {
-        console.error('Error deleting free checkup:', error);
-        alert('Error deleting free checkup schedule');
-      }
+  const toggleSelectScheduleDelete = (scheduleId) => {
+    const newSelected = new Set(selectedScheduleDelete);
+    if (newSelected.has(scheduleId)) {
+      newSelected.delete(scheduleId);
+    } else {
+      newSelected.add(scheduleId);
     }
+    setSelectedScheduleDelete(newSelected);
+  };
+
+  const handleDeleteSelectedCheckups = async () => {
+    const count = selectedForDelete.size;
+    setDeleteNotice({
+      action: 'delete_checkups',
+      count,
+      onConfirm: async () => {
+        try {
+          for (const checkupId of selectedForDelete) {
+            await axios.delete(`/api/checkup-types/${checkupId}`);
+          }
+          setDeleteNotice(null);
+          setSelectedForDelete(new Set());
+          loadCheckupTypes();
+        } catch (error) {
+          console.error('Error deleting checkups:', error);
+          alert('Error deleting checkup types');
+        }
+      },
+      onCancel: () => {
+        setDeleteNotice(null);
+      }
+    });
+  };
+
+  const handleDeleteSelectedSchedules = async () => {
+    const count = selectedScheduleDelete.size;
+    setDeleteNotice({
+      action: 'delete_schedules',
+      count,
+      onConfirm: async () => {
+        try {
+          for (const scheduleId of selectedScheduleDelete) {
+            await axios.delete(`/api/free-checkups/${scheduleId}`);
+          }
+          setDeleteNotice(null);
+          setSelectedScheduleDelete(new Set());
+          loadFreeCheckups();
+        } catch (error) {
+          console.error('Error deleting schedules:', error);
+          alert('Error deleting free checkup schedules');
+        }
+      },
+      onCancel: () => {
+        setDeleteNotice(null);
+      }
+    });
   };
 
   const createDefaultCheckups = async () => {
@@ -142,6 +187,18 @@ function Checkups() {
         </div>
       </div>
 
+      {selectedForDelete.size > 0 && (
+        <div className="delete-action-bar">
+          <span>{selectedForDelete.size} checkup type(s) selected</span>
+          <button className="btn btn-danger" onClick={handleDeleteSelectedCheckups}>
+            <Trash2 size={18} /> Delete Selected
+          </button>
+          <button className="btn btn-outline" onClick={() => setSelectedForDelete(new Set())}>
+            Clear Selection
+          </button>
+        </div>
+      )}
+
       <div className="card">
         <h3>
           <Activity size={24} />
@@ -159,27 +216,37 @@ function Checkups() {
           <table>
             <thead>
               <tr>
+                <th style={{ width: '40px' }}>
+                  <input 
+                    type="checkbox" 
+                    checked={selectedForDelete.size === checkupTypes.length && checkupTypes.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedForDelete(new Set(checkupTypes.map(c => c.id)));
+                      } else {
+                        setSelectedForDelete(new Set());
+                      }
+                    }}
+                  />
+                </th>
                 <th>Checkup Name</th>
                 <th>Description</th>
                 <th>Created</th>
-                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {checkupTypes.map((checkup) => (
-                <tr key={checkup.id}>
+                <tr key={checkup.id} className={selectedForDelete.has(checkup.id) ? 'row-selected' : ''}>
+                  <td>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedForDelete.has(checkup.id)}
+                      onChange={() => toggleSelectForDelete(checkup.id)}
+                    />
+                  </td>
                   <td><strong>{checkup.name}</strong></td>
                   <td>{checkup.description}</td>
                   <td>{new Date(checkup.created_at).toLocaleDateString()}</td>
-                  <td>
-                    <button 
-                      className="btn btn-sm btn-danger"
-                      onClick={() => handleDeleteCheckup(checkup.id)}
-                      style={{ padding: '6px 12px', fontSize: '14px' }}
-                    >
-                      <Trash2 size={16} /> Delete
-                    </button>
-                  </td>
                 </tr>
               ))}
             </tbody>
@@ -187,18 +254,42 @@ function Checkups() {
         </div>
       </div>
 
+      {selectedScheduleDelete.size > 0 && (
+        <div className="delete-action-bar">
+          <span>{selectedScheduleDelete.size} schedule(s) selected</span>
+          <button className="btn btn-danger" onClick={handleDeleteSelectedSchedules}>
+            <Trash2 size={18} /> Delete Selected
+          </button>
+          <button className="btn btn-outline" onClick={() => setSelectedScheduleDelete(new Set())}>
+            Clear Selection
+          </button>
+        </div>
+      )}
+
       <div className="card">
         <h3>Scheduled Free Checkups</h3>
         <div className="table-container">
           <table>
             <thead>
               <tr>
+                <th style={{ width: '40px' }}>
+                  <input 
+                    type="checkbox" 
+                    checked={selectedScheduleDelete.size === freeCheckups.length && freeCheckups.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedScheduleDelete(new Set(freeCheckups.map(f => f.id)));
+                      } else {
+                        setSelectedScheduleDelete(new Set());
+                      }
+                    }}
+                  />
+                </th>
                 <th>Checkup Type</th>
                 <th>Date</th>
                 <th>Time</th>
                 <th>Available Slots</th>
                 <th>Announcement</th>
-                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -210,21 +301,19 @@ function Checkups() {
                 </tr>
               ) : (
                 freeCheckups.map((checkup) => (
-                  <tr key={checkup.id}>
+                  <tr key={checkup.id} className={selectedScheduleDelete.has(checkup.id) ? 'row-selected' : ''}>
+                    <td>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedScheduleDelete.has(checkup.id)}
+                        onChange={() => toggleSelectScheduleDelete(checkup.id)}
+                      />
+                    </td>
                     <td>{checkup.checkup_name}</td>
                     <td>{new Date(checkup.schedule_date).toLocaleDateString()}</td>
                     <td>{checkup.schedule_time}</td>
                     <td>{checkup.available_slots}</td>
                     <td>{checkup.announcement || '-'}</td>
-                    <td>
-                      <button 
-                        className="btn btn-sm btn-danger"
-                        onClick={() => handleDeleteFreeCheckup(checkup.id)}
-                        style={{ padding: '6px 12px', fontSize: '14px' }}
-                      >
-                        <Trash2 size={16} /> Delete
-                      </button>
-                    </td>
                   </tr>
                 ))
               )}
@@ -232,6 +321,24 @@ function Checkups() {
           </table>
         </div>
       </div>
+
+      {deleteNotice && (
+        <div className="delete-notice-overlay">
+          <div className="delete-notice">
+            <AlertCircle size={48} style={{ color: '#d32f2f', marginBottom: '16px' }} />
+            <h3>Delete {deleteNotice.count} item(s)?</h3>
+            <p>This action cannot be undone.</p>
+            <div className="notice-actions">
+              <button className="btn btn-danger" onClick={deleteNotice.onConfirm}>
+                Confirm Delete
+              </button>
+              <button className="btn btn-outline" onClick={deleteNotice.onCancel}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-overlay">

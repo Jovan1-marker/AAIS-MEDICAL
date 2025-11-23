@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Eye, Trash2 } from 'lucide-react';
+import { Plus, Eye, Trash2, AlertCircle } from 'lucide-react';
 import axios from 'axios';
 
 function Patients() {
   const [patients, setPatients] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [selectedForDelete, setSelectedForDelete] = useState(new Set());
+  const [deleteNotice, setDeleteNotice] = useState(null);
   const [formData, setFormData] = useState({
     patient_id: '',
     first_name: '',
@@ -56,17 +58,38 @@ function Patients() {
     }
   };
 
-  const handleDeletePatient = async (patientId) => {
-    if (window.confirm('Are you sure you want to delete this patient? This cannot be undone.')) {
-      try {
-        await axios.delete(`/api/patients/${patientId}`);
-        loadPatients();
-        alert('Patient deleted successfully');
-      } catch (error) {
-        console.error('Error deleting patient:', error);
-        alert('Error deleting patient');
-      }
+  const toggleSelectForDelete = (patientId) => {
+    const newSelected = new Set(selectedForDelete);
+    if (newSelected.has(patientId)) {
+      newSelected.delete(patientId);
+    } else {
+      newSelected.add(patientId);
     }
+    setSelectedForDelete(newSelected);
+  };
+
+  const handleDeleteSelected = async () => {
+    const count = selectedForDelete.size;
+    setDeleteNotice({
+      action: 'delete',
+      count,
+      onConfirm: async () => {
+        try {
+          for (const patientId of selectedForDelete) {
+            await axios.delete(`/api/patients/${patientId}`);
+          }
+          setDeleteNotice(null);
+          setSelectedForDelete(new Set());
+          loadPatients();
+        } catch (error) {
+          console.error('Error deleting patients:', error);
+          alert('Error deleting patients');
+        }
+      },
+      onCancel: () => {
+        setDeleteNotice(null);
+      }
+    });
   };
 
   const viewPatientDetails = async (patientId) => {
@@ -90,12 +113,37 @@ function Patients() {
         </div>
       </div>
 
+      {selectedForDelete.size > 0 && (
+        <div className="delete-action-bar">
+          <span>{selectedForDelete.size} patient(s) selected</span>
+          <button className="btn btn-danger" onClick={handleDeleteSelected}>
+            <Trash2 size={18} /> Delete Selected
+          </button>
+          <button className="btn btn-outline" onClick={() => setSelectedForDelete(new Set())}>
+            Clear Selection
+          </button>
+        </div>
+      )}
+
       <div className="card">
         <h3>All Patients</h3>
         <div className="table-container">
           <table>
             <thead>
               <tr>
+                <th style={{ width: '40px' }}>
+                  <input 
+                    type="checkbox" 
+                    checked={selectedForDelete.size === patients.length && patients.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedForDelete(new Set(patients.map(p => p.id)));
+                      } else {
+                        setSelectedForDelete(new Set());
+                      }
+                    }}
+                  />
+                </th>
                 <th>Patient ID</th>
                 <th>Name</th>
                 <th>Date of Birth</th>
@@ -106,26 +154,26 @@ function Patients() {
             </thead>
             <tbody>
               {patients.map((patient) => (
-                <tr key={patient.id}>
+                <tr key={patient.id} className={selectedForDelete.has(patient.id) ? 'row-selected' : ''}>
+                  <td>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedForDelete.has(patient.id)}
+                      onChange={() => toggleSelectForDelete(patient.id)}
+                    />
+                  </td>
                   <td>{patient.patient_id}</td>
                   <td>{patient.first_name} {patient.last_name}</td>
                   <td>{new Date(patient.date_of_birth).toLocaleDateString()}</td>
                   <td>{patient.contact_number}</td>
                   <td>{patient.email}</td>
-                  <td style={{ display: 'flex', gap: '8px' }}>
+                  <td>
                     <button 
                       className="btn btn-outline" 
                       style={{ padding: '6px 12px', fontSize: '14px' }}
                       onClick={() => viewPatientDetails(patient.id)}
                     >
                       <Eye size={16} />
-                    </button>
-                    <button 
-                      className="btn btn-sm btn-danger"
-                      style={{ padding: '6px 12px', fontSize: '14px' }}
-                      onClick={() => handleDeletePatient(patient.id)}
-                    >
-                      <Trash2 size={16} />
                     </button>
                   </td>
                 </tr>
@@ -134,6 +182,24 @@ function Patients() {
           </table>
         </div>
       </div>
+
+      {deleteNotice && deleteNotice.action === 'delete' && (
+        <div className="delete-notice-overlay">
+          <div className="delete-notice">
+            <AlertCircle size={48} style={{ color: '#d32f2f', marginBottom: '16px' }} />
+            <h3>Delete {deleteNotice.count} patient(s)?</h3>
+            <p>This action cannot be undone. All associated records will be deleted.</p>
+            <div className="notice-actions">
+              <button className="btn btn-danger" onClick={deleteNotice.onConfirm}>
+                Confirm Delete
+              </button>
+              <button className="btn btn-outline" onClick={deleteNotice.onCancel}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-overlay">

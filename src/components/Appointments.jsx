@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Calendar, Trash2 } from 'lucide-react';
+import { Plus, Calendar, Trash2, AlertCircle } from 'lucide-react';
 import axios from 'axios';
 
 function Appointments() {
@@ -8,6 +8,8 @@ function Appointments() {
   const [doctors, setDoctors] = useState([]);
   const [checkupTypes, setCheckupTypes] = useState([]);
   const [showModal, setShowModal] = useState(false);
+  const [selectedForDelete, setSelectedForDelete] = useState(new Set());
+  const [deleteNotice, setDeleteNotice] = useState(null);
   const [filterDate, setFilterDate] = useState(new Date().toISOString().split('T')[0]);
   const [formData, setFormData] = useState({
     patient_id: '',
@@ -81,28 +83,38 @@ function Appointments() {
     }
   };
 
-  const cancelAppointment = async (id) => {
-    if (window.confirm('Are you sure you want to cancel this appointment?')) {
-      try {
-        await axios.put(`/api/appointments/${id}`, { status: 'cancelled' });
-        loadAppointments();
-      } catch (error) {
-        console.error('Error cancelling appointment:', error);
-      }
+  const toggleSelectForDelete = (appointmentId) => {
+    const newSelected = new Set(selectedForDelete);
+    if (newSelected.has(appointmentId)) {
+      newSelected.delete(appointmentId);
+    } else {
+      newSelected.add(appointmentId);
     }
+    setSelectedForDelete(newSelected);
   };
 
-  const deleteAppointment = async (id) => {
-    if (window.confirm('Are you sure you want to delete this appointment?')) {
-      try {
-        await axios.delete(`/api/appointments/${id}`);
-        loadAppointments();
-        alert('Appointment deleted successfully');
-      } catch (error) {
-        console.error('Error deleting appointment:', error);
-        alert('Error deleting appointment');
+  const handleDeleteSelected = async () => {
+    const count = selectedForDelete.size;
+    setDeleteNotice({
+      action: 'delete',
+      count,
+      onConfirm: async () => {
+        try {
+          for (const appointmentId of selectedForDelete) {
+            await axios.delete(`/api/appointments/${appointmentId}`);
+          }
+          setDeleteNotice(null);
+          setSelectedForDelete(new Set());
+          loadAppointments();
+        } catch (error) {
+          console.error('Error deleting appointments:', error);
+          alert('Error deleting appointments');
+        }
+      },
+      onCancel: () => {
+        setDeleteNotice(null);
       }
-    }
+    });
   };
 
   return (
@@ -123,6 +135,18 @@ function Appointments() {
         </div>
       </div>
 
+      {selectedForDelete.size > 0 && (
+        <div className="delete-action-bar">
+          <span>{selectedForDelete.size} appointment(s) selected</span>
+          <button className="btn btn-danger" onClick={handleDeleteSelected}>
+            <Trash2 size={18} /> Delete Selected
+          </button>
+          <button className="btn btn-outline" onClick={() => setSelectedForDelete(new Set())}>
+            Clear Selection
+          </button>
+        </div>
+      )}
+
       <div className="card">
         <h3>
           <Calendar size={24} />
@@ -132,13 +156,25 @@ function Appointments() {
           <table>
             <thead>
               <tr>
+                <th style={{ width: '40px' }}>
+                  <input 
+                    type="checkbox" 
+                    checked={selectedForDelete.size === appointments.length && appointments.length > 0}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setSelectedForDelete(new Set(appointments.map(a => a.id)));
+                      } else {
+                        setSelectedForDelete(new Set());
+                      }
+                    }}
+                  />
+                </th>
                 <th>Time</th>
                 <th>Patient</th>
                 <th>Contact</th>
                 <th>Checkup Type</th>
                 <th>Doctor</th>
                 <th>Status</th>
-                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -150,7 +186,14 @@ function Appointments() {
                 </tr>
               ) : (
                 appointments.map((appointment) => (
-                  <tr key={appointment.id}>
+                  <tr key={appointment.id} className={selectedForDelete.has(appointment.id) ? 'row-selected' : ''}>
+                    <td>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedForDelete.has(appointment.id)}
+                        onChange={() => toggleSelectForDelete(appointment.id)}
+                      />
+                    </td>
                     <td>{appointment.appointment_time}</td>
                     <td>{appointment.patient_name}</td>
                     <td>{appointment.contact_number}</td>
@@ -165,24 +208,6 @@ function Appointments() {
                         {appointment.status}
                       </span>
                     </td>
-                    <td style={{ display: 'flex', gap: '8px' }}>
-                      {appointment.status === 'scheduled' && (
-                        <button 
-                          className="btn btn-outline" 
-                          style={{ padding: '6px 12px', fontSize: '14px' }}
-                          onClick={() => cancelAppointment(appointment.id)}
-                        >
-                          Cancel
-                        </button>
-                      )}
-                      <button 
-                        className="btn btn-sm btn-danger"
-                        style={{ padding: '6px 12px', fontSize: '14px' }}
-                        onClick={() => deleteAppointment(appointment.id)}
-                      >
-                        <Trash2 size={16} /> Delete
-                      </button>
-                    </td>
                   </tr>
                 ))
               )}
@@ -190,6 +215,24 @@ function Appointments() {
           </table>
         </div>
       </div>
+
+      {deleteNotice && deleteNotice.action === 'delete' && (
+        <div className="delete-notice-overlay">
+          <div className="delete-notice">
+            <AlertCircle size={48} style={{ color: '#d32f2f', marginBottom: '16px' }} />
+            <h3>Delete {deleteNotice.count} appointment(s)?</h3>
+            <p>This action cannot be undone.</p>
+            <div className="notice-actions">
+              <button className="btn btn-danger" onClick={deleteNotice.onConfirm}>
+                Confirm Delete
+              </button>
+              <button className="btn btn-outline" onClick={deleteNotice.onCancel}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <div className="modal-overlay">

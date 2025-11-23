@@ -405,3 +405,92 @@ tbody td {
 .upload-area input[type="file"] {
   display: none;
 }
+
+.delete-action-bar {
+  background-color: #fff3cd;
+  border: 2px solid #ffc107;
+  border-radius: 8px;
+  padding: 16px 24px;
+  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.delete-action-bar span {
+  font-weight: 600;
+  color: #333;
+  flex: 1;
+}
+
+.delete-action-bar .btn {
+  white-space: nowrap;
+}
+
+.delete-notice-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1001;
+}
+
+.delete-notice {
+  background-color: var(--white);
+  border-radius: 12px;
+  padding: 40px 32px;
+  text-align: center;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  max-width: 400px;
+  width: 90%;
+}
+
+.delete-notice h3 {
+  color: var(--dark-green);
+  font-size: 20px;
+  margin-bottom: 12px;
+  margin-top: 12px;
+}
+
+.delete-notice p {
+  color: #666;
+  margin-bottom: 24px;
+  font-size: 14px;
+}
+
+.notice-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.notice-actions .btn {
+  flex: 1;
+  min-width: 120px;
+}
+
+.row-selected {
+  background-color: #e8f5e9 !important;
+}
+
+input[type="checkbox"] {
+  cursor: pointer;
+  width: 18px;
+  height: 18px;
+}
+
+.btn-danger {
+  background-color: #d32f2f;
+  color: white;
+  border: none;
+}
+
+.btn-danger:hover {
+  background-color: #b71c1c;
+}
