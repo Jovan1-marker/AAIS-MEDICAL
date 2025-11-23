@@ -84,7 +84,7 @@ function App() {
     <div className="app-container">
       <aside className="sidebar">
         <div className="logo-section">
-          <img src="/school-logo.svg" alt="School Logo" className="logo-img" />
+          <img src="/school-logo.png" alt="Army's Integrated School Logo" className="logo-img" />
           <h1>MIMS</h1>
           <p>Medical Information Management System</p>
           <div style={{ marginTop: '12px', fontSize: '14px', opacity: 0.9 }}>
