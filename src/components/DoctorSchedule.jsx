@@ -80,11 +80,15 @@ function DoctorSchedule() {
               fontWeight: '600'
             }}
           >
-            {doctors.map((doctor) => (
-              <option key={doctor.id} value={doctor.id}>
-                Dr. {doctor.full_name}
-              </option>
-            ))}
+            {doctors.length > 0 ? (
+              doctors.map((doctor) => (
+                <option key={doctor.id} value={doctor.id}>
+                  Dr. {doctor.full_name} {doctor.specialization ? `- ${doctor.specialization}` : ''}
+                </option>
+              ))
+            ) : (
+              <option value="">No doctors available</option>
+            )}
           </select>
         </div>
       </div>

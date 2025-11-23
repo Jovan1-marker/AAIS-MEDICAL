@@ -526,7 +526,19 @@ app.post('/api/checkup-types', async (req, res) => {
   }
 });
 
+// Get doctors from personnel (users with role='doctor')
 app.get('/api/doctors', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT id, full_name, specialization FROM users WHERE role = $1 ORDER BY full_name', ['doctor']);
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Error loading doctors:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Legacy doctors endpoint (keeping for backward compatibility)
+app.get('/api/doctors-legacy', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT d.*, u.full_name, u.username 
