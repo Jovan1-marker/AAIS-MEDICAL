@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, FileText } from 'lucide-react';
+import { Plus, FileText, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Templates() {
@@ -40,6 +40,19 @@ function Templates() {
     } catch (error) {
       console.error('Error adding template:', error);
       alert('Error adding template');
+    }
+  };
+
+  const handleDeleteTemplate = async (templateId) => {
+    if (window.confirm('Are you sure you want to delete this template?')) {
+      try {
+        await axios.delete(`/api/templates/${templateId}`);
+        loadTemplates();
+        alert('Template deleted successfully');
+      } catch (error) {
+        console.error('Error deleting template:', error);
+        alert('Error deleting template');
+      }
     }
   };
 
@@ -138,12 +151,13 @@ function Templates() {
                 <th>Type</th>
                 <th>Description</th>
                 <th>Created</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {templates.length === 0 ? (
                 <tr>
-                  <td colSpan="4" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="5" style={{ textAlign: 'center', padding: '20px' }}>
                     No templates created yet. Use quick create buttons above to get started.
                   </td>
                 </tr>
@@ -154,6 +168,15 @@ function Templates() {
                     <td><span className="badge badge-info">{template.template_type}</span></td>
                     <td>{template.description}</td>
                     <td>{new Date(template.created_at).toLocaleDateString()}</td>
+                    <td>
+                      <button 
+                        className="btn btn-sm btn-danger"
+                        onClick={() => handleDeleteTemplate(template.id)}
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                      >
+                        <Trash2 size={16} /> Delete
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

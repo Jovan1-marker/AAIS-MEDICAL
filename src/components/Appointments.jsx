@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Calendar } from 'lucide-react';
+import { Plus, Calendar, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Appointments() {
@@ -92,6 +92,19 @@ function Appointments() {
     }
   };
 
+  const deleteAppointment = async (id) => {
+    if (window.confirm('Are you sure you want to delete this appointment?')) {
+      try {
+        await axios.delete(`/api/appointments/${id}`);
+        loadAppointments();
+        alert('Appointment deleted successfully');
+      } catch (error) {
+        console.error('Error deleting appointment:', error);
+        alert('Error deleting appointment');
+      }
+    }
+  };
+
   return (
     <div>
       <div className="header">
@@ -152,7 +165,7 @@ function Appointments() {
                         {appointment.status}
                       </span>
                     </td>
-                    <td>
+                    <td style={{ display: 'flex', gap: '8px' }}>
                       {appointment.status === 'scheduled' && (
                         <button 
                           className="btn btn-outline" 
@@ -162,6 +175,13 @@ function Appointments() {
                           Cancel
                         </button>
                       )}
+                      <button 
+                        className="btn btn-sm btn-danger"
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                        onClick={() => deleteAppointment(appointment.id)}
+                      >
+                        <Trash2 size={16} /> Delete
+                      </button>
                     </td>
                   </tr>
                 ))

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Activity } from 'lucide-react';
+import { Plus, Activity, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Checkups() {
@@ -78,6 +78,32 @@ function Checkups() {
     }
   };
 
+  const handleDeleteCheckup = async (checkupId) => {
+    if (window.confirm('Are you sure you want to delete this checkup type?')) {
+      try {
+        await axios.delete(`/api/checkup-types/${checkupId}`);
+        loadCheckupTypes();
+        alert('Checkup type deleted successfully');
+      } catch (error) {
+        console.error('Error deleting checkup:', error);
+        alert('Error deleting checkup type');
+      }
+    }
+  };
+
+  const handleDeleteFreeCheckup = async (checkupId) => {
+    if (window.confirm('Are you sure you want to delete this scheduled free checkup?')) {
+      try {
+        await axios.delete(`/api/free-checkups/${checkupId}`);
+        loadFreeCheckups();
+        alert('Free checkup schedule deleted successfully');
+      } catch (error) {
+        console.error('Error deleting free checkup:', error);
+        alert('Error deleting free checkup schedule');
+      }
+    }
+  };
+
   const createDefaultCheckups = async () => {
     const defaults = [
       { name: 'Dental Checkup', description: 'Regular dental examination and cleaning' },
@@ -136,6 +162,7 @@ function Checkups() {
                 <th>Checkup Name</th>
                 <th>Description</th>
                 <th>Created</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
@@ -144,6 +171,15 @@ function Checkups() {
                   <td><strong>{checkup.name}</strong></td>
                   <td>{checkup.description}</td>
                   <td>{new Date(checkup.created_at).toLocaleDateString()}</td>
+                  <td>
+                    <button 
+                      className="btn btn-sm btn-danger"
+                      onClick={() => handleDeleteCheckup(checkup.id)}
+                      style={{ padding: '6px 12px', fontSize: '14px' }}
+                    >
+                      <Trash2 size={16} /> Delete
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -162,23 +198,33 @@ function Checkups() {
                 <th>Time</th>
                 <th>Available Slots</th>
                 <th>Announcement</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {freeCheckups.length === 0 ? (
                 <tr>
-                  <td colSpan="5" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>
                     No free checkups scheduled
                   </td>
                 </tr>
               ) : (
                 freeCheckups.map((checkup) => (
                   <tr key={checkup.id}>
-                    <td><strong>{checkup.checkup_name}</strong></td>
+                    <td>{checkup.checkup_name}</td>
                     <td>{new Date(checkup.schedule_date).toLocaleDateString()}</td>
                     <td>{checkup.schedule_time}</td>
-                    <td><span className="badge badge-info">{checkup.available_slots} slots</span></td>
-                    <td>{checkup.announcement}</td>
+                    <td>{checkup.available_slots}</td>
+                    <td>{checkup.announcement || '-'}</td>
+                    <td>
+                      <button 
+                        className="btn btn-sm btn-danger"
+                        onClick={() => handleDeleteFreeCheckup(checkup.id)}
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                      >
+                        <Trash2 size={16} /> Delete
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}
@@ -207,7 +253,7 @@ function Checkups() {
               <div className="form-group">
                 <label>Description</label>
                 <textarea
-                  rows="3"
+                  rows="4"
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 />
@@ -276,7 +322,6 @@ function Checkups() {
                   rows="3"
                   value={scheduleData.announcement}
                   onChange={(e) => setScheduleData({ ...scheduleData, announcement: e.target.value })}
-                  placeholder="Announcement to be shown to patients..."
                 />
               </div>
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Clock, Plus } from 'lucide-react';
+import { Clock, Plus, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function WaitingList() {
@@ -64,6 +64,19 @@ function WaitingList() {
     }
   };
 
+  const handleDeleteWaiting = async (waitingId) => {
+    if (window.confirm('Are you sure you want to remove this patient from the waiting list?')) {
+      try {
+        await axios.delete(`/api/waiting-list/${waitingId}`);
+        loadWaitingList();
+        alert('Patient removed from waiting list');
+      } catch (error) {
+        console.error('Error removing from waiting list:', error);
+        alert('Error removing from waiting list');
+      }
+    }
+  };
+
   return (
     <div>
       <div className="header">
@@ -94,12 +107,13 @@ function WaitingList() {
                 <th>Checkup Type</th>
                 <th>Preferred Date</th>
                 <th>Added On</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {waitingList.length === 0 ? (
                 <tr>
-                  <td colSpan="6" style={{ textAlign: 'center', padding: '20px' }}>
+                  <td colSpan="7" style={{ textAlign: 'center', padding: '20px' }}>
                     No patients in waiting list
                   </td>
                 </tr>
@@ -112,6 +126,15 @@ function WaitingList() {
                     <td>{item.checkup_name}</td>
                     <td>{item.preferred_date ? new Date(item.preferred_date).toLocaleDateString() : 'Flexible'}</td>
                     <td>{new Date(item.created_at).toLocaleDateString()}</td>
+                    <td>
+                      <button 
+                        className="btn btn-sm btn-danger"
+                        onClick={() => handleDeleteWaiting(item.id)}
+                        style={{ padding: '6px 12px', fontSize: '14px' }}
+                      >
+                        <Trash2 size={16} /> Delete
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

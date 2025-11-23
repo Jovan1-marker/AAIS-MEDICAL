@@ -639,6 +639,87 @@ app.post('/api/google-form-import', async (req, res) => {
   }
 });
 
+app.get('/api/medical-records', async (req, res) => {
+  try {
+    const result = await pool.query('SELECT * FROM medical_records ORDER BY created_at DESC');
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/patients/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM patients WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Patient deleted', patient: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/medical-records/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM medical_records WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Record deleted', record: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/news/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM news_posts WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'News post deleted', news: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/templates/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM medical_templates WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Template deleted', template: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/checkup-types/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM checkup_types WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Checkup type deleted', checkup: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/free-checkups/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM free_checkup_schedules WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Free checkup schedule deleted', checkup: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/waiting-list/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM waiting_list WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Waiting list entry deleted', entry: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/appointments/:id', async (req, res) => {
+  try {
+    const result = await pool.query('DELETE FROM appointments WHERE id = $1 RETURNING *', [req.params.id]);
+    res.json({ success: true, message: 'Appointment deleted', appointment: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`MIMS Server running on port ${PORT}`);
 });

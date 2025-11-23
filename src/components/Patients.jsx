@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Eye } from 'lucide-react';
+import { Plus, Eye, Trash2 } from 'lucide-react';
 import axios from 'axios';
 
 function Patients() {
@@ -56,6 +56,19 @@ function Patients() {
     }
   };
 
+  const handleDeletePatient = async (patientId) => {
+    if (window.confirm('Are you sure you want to delete this patient? This cannot be undone.')) {
+      try {
+        await axios.delete(`/api/patients/${patientId}`);
+        loadPatients();
+        alert('Patient deleted successfully');
+      } catch (error) {
+        console.error('Error deleting patient:', error);
+        alert('Error deleting patient');
+      }
+    }
+  };
+
   const viewPatientDetails = async (patientId) => {
     try {
       const response = await axios.get(`/api/patients/${patientId}`);
@@ -99,14 +112,20 @@ function Patients() {
                   <td>{new Date(patient.date_of_birth).toLocaleDateString()}</td>
                   <td>{patient.contact_number}</td>
                   <td>{patient.email}</td>
-                  <td>
+                  <td style={{ display: 'flex', gap: '8px' }}>
                     <button 
                       className="btn btn-outline" 
                       style={{ padding: '6px 12px', fontSize: '14px' }}
                       onClick={() => viewPatientDetails(patient.id)}
                     >
                       <Eye size={16} />
-                      View
+                    </button>
+                    <button 
+                      className="btn btn-sm btn-danger"
+                      style={{ padding: '6px 12px', fontSize: '14px' }}
+                      onClick={() => handleDeletePatient(patient.id)}
+                    >
+                      <Trash2 size={16} />
                     </button>
                   </td>
                 </tr>
@@ -224,54 +243,6 @@ function Patients() {
                 Add Patient
               </button>
             </form>
-          </div>
-        </div>
-      )}
-
-      {selectedPatient && (
-        <div className="modal-overlay">
-          <div className="modal">
-            <div className="modal-header">
-              <h3>Patient Details</h3>
-              <button className="close-btn" onClick={() => setSelectedPatient(null)}>&times;</button>
-            </div>
-            <div>
-              <h4 style={{ color: 'var(--dark-green)', marginBottom: '16px' }}>Personal Information</h4>
-              <p><strong>Name:</strong> {selectedPatient.patient?.first_name} {selectedPatient.patient?.last_name}</p>
-              <p><strong>Patient ID:</strong> {selectedPatient.patient?.patient_id}</p>
-              <p><strong>Contact:</strong> {selectedPatient.patient?.contact_number}</p>
-              
-              <h4 style={{ color: 'var(--dark-green)', marginTop: '24px', marginBottom: '16px' }}>Medical History</h4>
-              {selectedPatient.records?.length === 0 ? (
-                <p>No medical records found</p>
-              ) : (
-                <div>
-                  {selectedPatient.records?.map((record) => (
-                    <div key={record.id} style={{ padding: '12px', background: 'var(--gray)', marginBottom: '12px', borderRadius: '8px' }}>
-                      <p><strong>Date:</strong> {new Date(record.record_date).toLocaleDateString()}</p>
-                      <p><strong>Template:</strong> {record.template_name}</p>
-                      <p><strong>Doctor:</strong> {record.doctor_name}</p>
-                      {record.notes && <p><strong>Notes:</strong> {record.notes}</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <h4 style={{ color: 'var(--dark-green)', marginTop: '24px', marginBottom: '16px' }}>Appointments</h4>
-              {selectedPatient.appointments?.length === 0 ? (
-                <p>No appointments found</p>
-              ) : (
-                <div>
-                  {selectedPatient.appointments?.slice(0, 5).map((appt) => (
-                    <div key={appt.id} style={{ padding: '12px', background: 'var(--gray)', marginBottom: '12px', borderRadius: '8px' }}>
-                      <p><strong>Date:</strong> {new Date(appt.appointment_date).toLocaleDateString()} at {appt.appointment_time}</p>
-                      <p><strong>Type:</strong> {appt.checkup_name}</p>
-                      <p><strong>Status:</strong> {appt.status}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
         </div>
       )}
