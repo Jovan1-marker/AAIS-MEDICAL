@@ -90,10 +90,10 @@ await pool.query(`
 // Insert test personnel if none exists
 const checkPersonnel = await pool.query('SELECT COUNT(*) FROM users WHERE role != $1', ['patient']);
 if (parseInt(checkPersonnel.rows[0].count) === 0) {
-  const hashedPassword = await bcrypt.hash('password123', 10);
+  const hashedPassword = await bcrypt.hash('admin123', 10);
   await pool.query(
     'INSERT INTO users (full_name, username, password, email, phone, role, specialization) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    ['Dr. Maria Santos', 'maria_santos', hashedPassword, 'maria.santos@school.edu', '+63-999-876-5432', 'doctor', 'General Medicine']
+    ['Admin', 'admin', hashedPassword, 'admin@school.edu', '+63-999-000-0000', 'admin', 'Administration']
   );
 }
 
