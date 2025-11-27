@@ -18,7 +18,13 @@ import Personnel from './components/Personnel';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('dashboard');
-  const [user, setUser] = useState(null);
+  const [user, setUser] = useState({
+    id: 1,
+    full_name: 'Admin',
+    username: 'admin',
+    role: 'admin',
+    email: 'admin@school.edu'
+  });
 
   useEffect(() => {
     const storedUser = localStorage.getItem('mims_user');
