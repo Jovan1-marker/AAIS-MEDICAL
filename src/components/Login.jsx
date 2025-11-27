@@ -26,6 +26,26 @@ function Login({ onLogin }) {
     }
   };
 
+  const handleDemoLogin = async () => {
+    setError('');
+    setFormData({ username: 'admin', password: 'admin123' });
+    
+    try {
+      const response = await axios.post('/api/auth/login', {
+        username: 'admin',
+        password: 'admin123'
+      });
+      if (response.data.success) {
+        localStorage.setItem('mims_token', response.data.token);
+        localStorage.setItem('mims_user', JSON.stringify(response.data.user));
+        axios.defaults.headers.common['Authorization'] = `Bearer ${response.data.token}`;
+        onLogin(response.data.user);
+      }
+    } catch (error) {
+      setError(error.response?.data?.message || 'Demo login failed. Please try manual login.');
+    }
+  };
+
   return (
     <div style={{
       minHeight: '100vh',
@@ -95,6 +115,35 @@ function Login({ onLogin }) {
           </button>
         </form>
 
+        <button 
+          type="button"
+          onClick={handleDemoLogin}
+          style={{
+            width: '100%',
+            marginTop: '12px',
+            padding: '12px 20px',
+            background: 'var(--gold)',
+            color: 'var(--dark-green)',
+            border: 'none',
+            borderRadius: '8px',
+            fontWeight: '600',
+            fontSize: '14px',
+            cursor: 'pointer',
+            transition: 'all 0.3s',
+            boxShadow: '0 4px 12px rgba(255, 193, 7, 0.3)'
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = '#ffc107';
+            e.currentTarget.style.transform = 'translateY(-2px)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'var(--gold)';
+            e.currentTarget.style.transform = 'translateY(0)';
+          }}
+        >
+          ⚡ Quick Demo Login
+        </button>
+
         <div style={{
           marginTop: '24px',
           padding: '16px',
@@ -104,10 +153,13 @@ function Login({ onLogin }) {
           textAlign: 'center'
         }}>
           <p style={{ marginBottom: '8px', fontWeight: '600', color: 'var(--dark-green)' }}>
-            First Time Setup?
+            🎯 Demo Account
           </p>
-          <p style={{ color: '#666', fontSize: '13px' }}>
-            Contact your administrator to create an account.
+          <p style={{ color: '#666', fontSize: '13px', marginBottom: '8px' }}>
+            Click "Quick Demo Login" to enter as admin instantly!
+          </p>
+          <p style={{ color: '#999', fontSize: '12px' }}>
+            No credentials needed - one-click access
           </p>
         </div>
       </div>
