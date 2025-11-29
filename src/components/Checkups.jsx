@@ -201,9 +201,18 @@ function Checkups() {
         });
       }
       loadCheckupTypes();
-      alert('Default checkup types created!');
+      setNoticeModal({
+        type: 'success',
+        title: '✓ Default checkup types created successfully!',
+        onClose: () => setNoticeModal(null)
+      });
     } catch (error) {
       console.error('Error creating default checkups:', error);
+      setNoticeModal({
+        type: 'error',
+        title: 'Error creating default checkup types. Make sure backend is running.',
+        onClose: () => setNoticeModal(null)
+      });
     }
   };
 
@@ -212,6 +221,12 @@ function Checkups() {
       <div className="header">
         <h2>Checkup Management</h2>
         <div className="header-actions">
+          {checkupTypes.length === 0 && (
+            <button className="btn btn-outline" onClick={createDefaultCheckups} style={{ background: 'var(--gold)', color: 'var(--dark-green)', fontWeight: '600' }}>
+              <Plus size={20} />
+              Create Defaults
+            </button>
+          )}
           <button className="btn btn-secondary" onClick={() => setShowScheduleModal(true)}>
             <Plus size={20} />
             Schedule Free Checkup
@@ -237,10 +252,7 @@ function Checkups() {
         </div>
         {checkupTypes.length === 0 && (
           <div style={{ padding: '20px', textAlign: 'center' }}>
-            <p style={{ marginBottom: '16px', color: '#666' }}>No checkup types available</p>
-            <button className="btn btn-secondary" onClick={createDefaultCheckups}>
-              Create Default Checkup Types
-            </button>
+            <p style={{ marginBottom: '16px', color: '#666' }}>No checkup types available - Click "Create Defaults" button above to add them!</p>
           </div>
         )}
         <div className="table-container">

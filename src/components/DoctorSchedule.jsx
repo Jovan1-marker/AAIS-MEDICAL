@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Calendar, Clock, Edit2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, Clock, Edit2, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import axios from 'axios';
 
 function DoctorSchedule() {
@@ -8,9 +8,18 @@ function DoctorSchedule() {
   const [selectedDoctor, setSelectedDoctor] = useState('');
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [showEditModal, setShowEditModal] = useState(false);
+  const [showAddScheduleModal, setShowAddScheduleModal] = useState(false);
   const [selectedDate, setSelectedDate] = useState(null);
   const [doctorAvailability, setDoctorAvailability] = useState({});
   const [editData, setEditData] = useState({
+    start_time: '09:00',
+    end_time: '17:00',
+    is_available: true,
+    notes: ''
+  });
+  const [bulkScheduleData, setBulkScheduleData] = useState({
+    start_date: '',
+    end_date: '',
     start_time: '09:00',
     end_time: '17:00',
     is_available: true,
@@ -105,10 +114,61 @@ function DoctorSchedule() {
 
       setShowEditModal(false);
       loadDoctorAvailability();
-      alert('Schedule updated successfully!');
+      alert('✓ Schedule updated successfully!');
     } catch (error) {
       console.error('Error saving availability:', error);
       alert('Error saving availability');
+    }
+  };
+
+  const handleSaveBulkSchedule = async () => {
+    try {
+      if (!bulkScheduleData.start_date || !bulkScheduleData.end_date || !selectedDoctor) {
+        alert('Please fill all fields');
+        return;
+      }
+
+      const startDate = new Date(bulkScheduleData.start_date);
+      const endDate = new Date(bulkScheduleData.end_date);
+      
+      if (startDate > endDate) {
+        alert('Start date must be before end date');
+        return;
+      }
+
+      let currentDate = new Date(startDate);
+      const savedDates = [];
+
+      while (currentDate <= endDate) {
+        const dateStr = currentDate.toISOString().split('T')[0];
+        
+        await axios.post('/api/doctor-availability', {
+          doctor_id: selectedDoctor,
+          date: dateStr,
+          start_time: bulkScheduleData.start_time,
+          end_time: bulkScheduleData.end_time,
+          is_available: bulkScheduleData.is_available,
+          notes: bulkScheduleData.notes
+        });
+        
+        savedDates.push(dateStr);
+        currentDate.setDate(currentDate.getDate() + 1);
+      }
+
+      setShowAddScheduleModal(false);
+      setBulkScheduleData({
+        start_date: '',
+        end_date: '',
+        start_time: '09:00',
+        end_time: '17:00',
+        is_available: true,
+        notes: ''
+      });
+      loadDoctorAvailability();
+      alert(`✓ Successfully added schedule for ${savedDates.length} day(s)!`);
+    } catch (error) {
+      console.error('Error saving bulk schedule:', error);
+      alert('Error saving schedule');
     }
   };
 
@@ -157,6 +217,12 @@ function DoctorSchedule() {
       <div className="header">
         <h2>Doctor Schedule</h2>
         <div className="header-actions">
+          {selectedDoctor && (
+            <button className="btn btn-primary" onClick={() => setShowAddScheduleModal(true)}>
+              <Plus size={20} />
+              Add Schedule Period
+            </button>
+          )}
           <select 
             value={selectedDoctor}
             onChange={(e) => setSelectedDoctor(e.target.value)}
@@ -211,13 +277,21 @@ function DoctorSchedule() {
             <div style={{ 
               display: 'grid', 
               gridTemplateColumns: 'repeat(7, 1fr)', 
-              gap: '8px',
-              padding: '16px',
-              background: 'var(--white)',
+              gap: '10px',
+              padding: '20px',
+              background: 'linear-gradient(135deg, #f5f5f5 0%, #e8f5e9 100%)',
               borderRadius: '12px'
             }}>
               {dayLabels.map(day => (
-                <div key={day} style={{ textAlign: 'center', fontWeight: '600', color: 'var(--dark-green)', padding: '12px' }}>
+                <div key={day} style={{ 
+                  textAlign: 'center', 
+                  fontWeight: '700', 
+                  color: 'var(--dark-green)', 
+                  padding: '12px',
+                  background: 'var(--dark-green)',
+                  color: 'white',
+                  borderRadius: '8px'
+                }}>
                   {day}
                 </div>
               ))}
@@ -227,82 +301,112 @@ function DoctorSchedule() {
                 const availability = getAvailabilityForDate(date);
                 const isToday = date && new Date().toDateString() === date.toDateString();
 
+                if (!date) {
+                  return <div key={idx} style={{ background: 'transparent' }}></div>;
+                }
+
                 return (
                   <div
                     key={idx}
-                    onClick={() => date && handleDateClick(date)}
+                    onClick={() => handleDateClick(date)}
                     style={{
-                      minHeight: '100px',
-                      padding: '8px',
+                      minHeight: '120px',
+                      padding: '12px',
                       borderRadius: '8px',
-                      background: date ? (isToday ? '#e8f5e9' : 'var(--gray)') : 'transparent',
-                      border: date ? '2px solid var(--border)' : 'none',
-                      cursor: date ? 'pointer' : 'default',
+                      background: isToday ? '#fff9c4' : availability?.is_available ? '#e8f5e9' : '#ffebee',
+                      border: isToday ? '3px solid var(--gold)' : availability?.is_available ? '2px solid #4caf50' : '2px solid #f44336',
+                      cursor: 'pointer',
                       transition: 'all 0.3s',
                       position: 'relative',
-                      overflow: 'hidden'
+                      overflow: 'hidden',
+                      boxShadow: isToday ? '0 4px 12px rgba(255, 193, 7, 0.3)' : '0 2px 8px rgba(0,0,0,0.1)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between'
                     }}
                     onMouseEnter={(e) => {
-                      if (date) e.currentTarget.style.borderColor = 'var(--dark-green)';
+                      e.currentTarget.style.transform = 'translateY(-4px)';
+                      e.currentTarget.style.boxShadow = '0 8px 16px rgba(0,0,0,0.15)';
                     }}
                     onMouseLeave={(e) => {
-                      if (date) e.currentTarget.style.borderColor = 'var(--border)';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                      e.currentTarget.style.boxShadow = isToday ? '0 4px 12px rgba(255, 193, 7, 0.3)' : '0 2px 8px rgba(0,0,0,0.1)';
                     }}
                   >
-                    {date && (
-                      <>
+                    <div>
+                      <div style={{ 
+                        fontSize: '16px', 
+                        fontWeight: '700', 
+                        color: 'var(--dark-green)',
+                        marginBottom: '6px'
+                      }}>
+                        {date.getDate()}
+                      </div>
+
+                      {availability && (
                         <div style={{ 
-                          fontSize: '14px', 
-                          fontWeight: '600', 
-                          color: 'var(--dark-green)',
+                          fontSize: '10px', 
+                          color: availability.is_available ? '#4caf50' : '#f44336',
+                          fontWeight: '700',
                           marginBottom: '4px'
                         }}>
-                          {date.getDate()}
+                          {availability.is_available ? '✓ Available' : '✗ Not Available'}
                         </div>
+                      )}
 
-                        {availability && (
-                          <div style={{ 
-                            fontSize: '10px', 
-                            color: availability.is_available ? '#4caf50' : '#f44336',
-                            fontWeight: '600',
-                            marginBottom: '4px'
-                          }}>
-                            {availability.is_available ? '✓ Available' : '✗ Not Available'}
-                          </div>
-                        )}
+                      {availability && (
+                        <div style={{ 
+                          fontSize: '9px', 
+                          color: '#666',
+                          marginBottom: '4px'
+                        }}>
+                          {availability.start_time} - {availability.end_time}
+                        </div>
+                      )}
 
-                        {dayAppts.length > 0 && (
-                          <div style={{ 
-                            fontSize: '11px', 
-                            color: '#666',
-                            marginBottom: '4px'
-                          }}>
-                            {dayAppts.length} appt{dayAppts.length > 1 ? 's' : ''}
-                          </div>
-                        )}
+                      {dayAppts.length > 0 && (
+                        <div style={{ 
+                          fontSize: '10px', 
+                          color: '#d32f2f',
+                          fontWeight: '600',
+                          background: '#ffcdd2',
+                          padding: '2px 4px',
+                          borderRadius: '3px',
+                          display: 'inline-block',
+                          marginBottom: '4px'
+                        }}>
+                          {dayAppts.length} appt{dayAppts.length > 1 ? 's' : ''}
+                        </div>
+                      )}
+                    </div>
 
-                        <button 
-                          style={{
-                            position: 'absolute',
-                            bottom: '4px',
-                            right: '4px',
-                            background: 'var(--dark-green)',
-                            color: 'white',
-                            border: 'none',
-                            borderRadius: '4px',
-                            padding: '4px',
-                            cursor: 'pointer',
-                            fontSize: '11px'
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDateClick(date);
-                          }}
-                        >
-                          <Edit2 size={12} />
-                        </button>
-                      </>
-                    )}
+                    <button 
+                      style={{
+                        background: 'var(--dark-green)',
+                        color: 'white',
+                        border: 'none',
+                        borderRadius: '4px',
+                        padding: '4px 6px',
+                        cursor: 'pointer',
+                        fontSize: '11px',
+                        fontWeight: '600',
+                        width: '100%',
+                        transition: 'all 0.2s'
+                      }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDateClick(date);
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.background = 'var(--light-green)';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.background = 'var(--dark-green)';
+                      }}
+                    >
+                      <Edit2 size={12} style={{ display: 'inline', marginRight: '2px' }} />
+                      Edit
+                    </button>
                   </div>
                 );
               })}
@@ -411,6 +515,88 @@ function DoctorSchedule() {
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
                 Save Schedule
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showAddScheduleModal && (
+        <div className="modal-overlay">
+          <div className="modal">
+            <div className="modal-header">
+              <h3>Add Schedule Period</h3>
+              <button className="close-btn" onClick={() => setShowAddScheduleModal(false)}>&times;</button>
+            </div>
+            <form onSubmit={(e) => { e.preventDefault(); handleSaveBulkSchedule(); }}>
+              <p style={{ color: '#666', marginBottom: '16px', fontSize: '14px' }}>
+                Add availability for multiple days at once
+              </p>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Start Date</label>
+                  <input
+                    type="date"
+                    value={bulkScheduleData.start_date}
+                    onChange={(e) => setBulkScheduleData({ ...bulkScheduleData, start_date: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>End Date</label>
+                  <input
+                    type="date"
+                    value={bulkScheduleData.end_date}
+                    onChange={(e) => setBulkScheduleData({ ...bulkScheduleData, end_date: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="form-row">
+                <div className="form-group">
+                  <label>Start Time</label>
+                  <input
+                    type="time"
+                    value={bulkScheduleData.start_time}
+                    onChange={(e) => setBulkScheduleData({ ...bulkScheduleData, start_time: e.target.value })}
+                  />
+                </div>
+                <div className="form-group">
+                  <label>End Time</label>
+                  <input
+                    type="time"
+                    value={bulkScheduleData.end_time}
+                    onChange={(e) => setBulkScheduleData({ ...bulkScheduleData, end_time: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    type="checkbox"
+                    checked={bulkScheduleData.is_available}
+                    onChange={(e) => setBulkScheduleData({ ...bulkScheduleData, is_available: e.target.checked })}
+                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  />
+                  <span>Appointments Available</span>
+                </label>
+              </div>
+
+              <div className="form-group">
+                <label>Notes</label>
+                <textarea
+                  rows="3"
+                  value={bulkScheduleData.notes}
+                  onChange={(e) => setBulkScheduleData({ ...bulkScheduleData, notes: e.target.value })}
+                  placeholder="e.g., Holiday week, On call duty, etc."
+                />
+              </div>
+
+              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+                Add Schedule
               </button>
             </form>
           </div>
