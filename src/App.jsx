@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Home, Users, Calendar, FileText, Activity, 
-  Clipboard, Clock, Bell, TrendingUp, LogOut, UserCheck
+  Clipboard, Clock, Bell, TrendingUp, LogOut, UserCheck, Key
 } from 'lucide-react';
 import axios from 'axios';
 import Login from './components/Login';
@@ -15,6 +15,7 @@ import WaitingList from './components/WaitingList';
 import News from './components/News';
 import DoctorSchedule from './components/DoctorSchedule';
 import Personnel from './components/Personnel';
+import Credentials from './components/Credentials';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('dashboard');
@@ -51,22 +52,27 @@ function App() {
   }
 
   const navigation = [
+    { id: 'credentials', label: 'Login Credentials', icon: Key },
     { id: 'dashboard', label: 'Dashboard', icon: Home },
+    { id: 'schedule', label: 'Doctor Schedule', icon: Clock },
     { id: 'personnel', label: 'Personnel & Staff', icon: UserCheck },
     { id: 'patients', label: 'Patients', icon: Users },
     { id: 'appointments', label: 'Appointments', icon: Calendar },
     { id: 'records', label: 'Medical Records', icon: FileText },
     { id: 'templates', label: 'Form Templates', icon: Clipboard },
     { id: 'checkups', label: 'Checkup Types', icon: Activity },
-    { id: 'schedule', label: 'Doctor Schedule', icon: Clock },
     { id: 'waiting', label: 'Waiting List', icon: TrendingUp },
     { id: 'news', label: 'News & Announcements', icon: Bell },
   ];
 
   const renderPage = () => {
     switch (currentPage) {
+      case 'credentials':
+        return <Credentials />;
       case 'dashboard':
         return <Dashboard />;
+      case 'schedule':
+        return <DoctorSchedule />;
       case 'personnel':
         return <Personnel />;
       case 'patients':
@@ -79,8 +85,6 @@ function App() {
         return <Templates />;
       case 'checkups':
         return <Checkups />;
-      case 'schedule':
-        return <DoctorSchedule />;
       case 'waiting':
         return <WaitingList />;
       case 'news':
