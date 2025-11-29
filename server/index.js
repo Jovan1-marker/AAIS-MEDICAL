@@ -66,148 +66,79 @@ const upload = multer({ storage });
 
 const pool = new pg.Pool({
   connectionString: process.env.DATABASE_URL,
+  connectionTimeoutMillis: 5000,
+  idleTimeoutMillis: 30000,
+  max: 20,
 });
 
-await pool.query(`
-  CREATE TABLE IF NOT EXISTS users (
-    id SERIAL PRIMARY KEY,
-    username VARCHAR(100) UNIQUE NOT NULL,
-    password VARCHAR(255) NOT NULL,
-    full_name VARCHAR(200) NOT NULL,
-    email VARCHAR(100),
-    phone VARCHAR(50),
-    specialization VARCHAR(100),
-    role VARCHAR(50) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );`);
+// Add error handler for pool
+pool.on('error', (err) => {
+  console.error('Unexpected error on idle client', err);
+});
 
-await pool.query(`
-  ALTER TABLE users 
-  ADD COLUMN IF NOT EXISTS email VARCHAR(100),
-  ADD COLUMN IF NOT EXISTS phone VARCHAR(50),
-  ADD COLUMN IF NOT EXISTS specialization VARCHAR(100);`);
+// Initialize database with retry logic
+async function initializeDatabase() {
+  const maxRetries = 3;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      console.log(`Database connection attempt ${attempt + 1}/${maxRetries}...`);
+      
+      await pool.query(`CREATE TABLE IF NOT EXISTS users (
+        id SERIAL PRIMARY KEY,
+        username VARCHAR(100) UNIQUE NOT NULL,
+        password VARCHAR(255) NOT NULL,
+        full_name VARCHAR(200) NOT NULL,
+        email VARCHAR(100),
+        phone VARCHAR(50),
+        specialization VARCHAR(100),
+        role VARCHAR(50) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );`);
 
-// Insert test personnel if none exists
-const checkPersonnel = await pool.query('SELECT COUNT(*) FROM users WHERE role != $1', ['patient']);
-if (parseInt(checkPersonnel.rows[0].count) === 0) {
-  const hashedPassword = await bcrypt.hash('admin123', 10);
-  await pool.query(
-    'INSERT INTO users (full_name, username, password, email, phone, role, specialization) VALUES ($1, $2, $3, $4, $5, $6, $7)',
-    ['Admin', 'admin', hashedPassword, 'admin@school.edu', '+63-999-000-0000', 'admin', 'Administration']
-  );
+      await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS email VARCHAR(100), ADD COLUMN IF NOT EXISTS phone VARCHAR(50), ADD COLUMN IF NOT EXISTS specialization VARCHAR(100);`);
+
+      const checkPersonnel = await pool.query('SELECT COUNT(*) FROM users WHERE role != $1', ['patient']);
+      if (parseInt(checkPersonnel.rows[0].count) === 0) {
+        const hashedPassword = await bcrypt.hash('admin123', 10);
+        await pool.query(
+          'INSERT INTO users (full_name, username, password, email, phone, role, specialization) VALUES ($1, $2, $3, $4, $5, $6, $7)',
+          ['Admin', 'admin', hashedPassword, 'admin@school.edu', '+63-999-000-0000', 'admin', 'Administration']
+        );
+      }
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS patients (id SERIAL PRIMARY KEY, patient_id VARCHAR(50) UNIQUE NOT NULL, first_name VARCHAR(100) NOT NULL, last_name VARCHAR(100) NOT NULL, date_of_birth DATE NOT NULL, gender VARCHAR(20), contact_number VARCHAR(50), email VARCHAR(100), address TEXT, emergency_contact VARCHAR(100), emergency_number VARCHAR(50), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS doctors (id SERIAL PRIMARY KEY, user_id INTEGER REFERENCES users(id), specialization VARCHAR(100) NOT NULL, license_number VARCHAR(100), available_days TEXT, available_hours TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS medical_templates (id SERIAL PRIMARY KEY, name VARCHAR(200) NOT NULL, description TEXT, template_type VARCHAR(100) NOT NULL, fields JSONB NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS medical_records (id SERIAL PRIMARY KEY, patient_id INTEGER REFERENCES patients(id), doctor_id INTEGER REFERENCES doctors(id), template_id INTEGER REFERENCES medical_templates(id), record_data JSONB NOT NULL, record_date DATE NOT NULL, notes TEXT, attachments TEXT[], created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS checkup_types (id SERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, description TEXT, required_fields JSONB, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS appointments (id SERIAL PRIMARY KEY, patient_id INTEGER REFERENCES patients(id), doctor_id INTEGER REFERENCES doctors(id), checkup_type_id INTEGER REFERENCES checkup_types(id), appointment_date DATE NOT NULL, appointment_time TIME NOT NULL, status VARCHAR(50) DEFAULT 'scheduled', notes TEXT, source VARCHAR(50) DEFAULT 'manual', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS waiting_list (id SERIAL PRIMARY KEY, patient_id INTEGER REFERENCES patients(id), checkup_type_id INTEGER REFERENCES checkup_types(id), preferred_date DATE, status VARCHAR(50) DEFAULT 'waiting', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS free_checkup_schedules (id SERIAL PRIMARY KEY, checkup_type_id INTEGER REFERENCES checkup_types(id), schedule_date DATE NOT NULL, schedule_time TIME NOT NULL, available_slots INTEGER NOT NULL, announcement TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS news_posts (id SERIAL PRIMARY KEY, title VARCHAR(300) NOT NULL, content TEXT NOT NULL, source VARCHAR(100), fb_post_id VARCHAR(200), posted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);`);
+
+      await pool.query(`CREATE TABLE IF NOT EXISTS doctor_availability (id SERIAL PRIMARY KEY, doctor_id INTEGER REFERENCES users(id) ON DELETE CASCADE, date DATE NOT NULL, start_time TIME DEFAULT '09:00', end_time TIME DEFAULT '17:00', is_available BOOLEAN DEFAULT true, notes TEXT, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, UNIQUE(doctor_id, date));`);
+
+      console.log('✓ Database tables initialized successfully');
+      return;
+    } catch (error) {
+      console.error(`Attempt ${attempt + 1} failed:`, error.message);
+      if (attempt < maxRetries - 1) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+      }
+    }
+  }
+  throw new Error('Database initialization failed after retries');
 }
 
-await pool.query(`
-
-  CREATE TABLE IF NOT EXISTS patients (
-    id SERIAL PRIMARY KEY,
-    patient_id VARCHAR(50) UNIQUE NOT NULL,
-    first_name VARCHAR(100) NOT NULL,
-    last_name VARCHAR(100) NOT NULL,
-    date_of_birth DATE NOT NULL,
-    gender VARCHAR(20),
-    contact_number VARCHAR(50),
-    email VARCHAR(100),
-    address TEXT,
-    emergency_contact VARCHAR(100),
-    emergency_number VARCHAR(50),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS doctors (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER REFERENCES users(id),
-    specialization VARCHAR(100) NOT NULL,
-    license_number VARCHAR(100),
-    available_days TEXT,
-    available_hours TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS medical_templates (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(200) NOT NULL,
-    description TEXT,
-    template_type VARCHAR(100) NOT NULL,
-    fields JSONB NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS medical_records (
-    id SERIAL PRIMARY KEY,
-    patient_id INTEGER REFERENCES patients(id),
-    doctor_id INTEGER REFERENCES doctors(id),
-    template_id INTEGER REFERENCES medical_templates(id),
-    record_data JSONB NOT NULL,
-    record_date DATE NOT NULL,
-    notes TEXT,
-    attachments TEXT[],
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS checkup_types (
-    id SERIAL PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    description TEXT,
-    required_fields JSONB,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS appointments (
-    id SERIAL PRIMARY KEY,
-    patient_id INTEGER REFERENCES patients(id),
-    doctor_id INTEGER REFERENCES doctors(id),
-    checkup_type_id INTEGER REFERENCES checkup_types(id),
-    appointment_date DATE NOT NULL,
-    appointment_time TIME NOT NULL,
-    status VARCHAR(50) DEFAULT 'scheduled',
-    notes TEXT,
-    source VARCHAR(50) DEFAULT 'manual',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS waiting_list (
-    id SERIAL PRIMARY KEY,
-    patient_id INTEGER REFERENCES patients(id),
-    checkup_type_id INTEGER REFERENCES checkup_types(id),
-    preferred_date DATE,
-    status VARCHAR(50) DEFAULT 'waiting',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS free_checkup_schedules (
-    id SERIAL PRIMARY KEY,
-    checkup_type_id INTEGER REFERENCES checkup_types(id),
-    schedule_date DATE NOT NULL,
-    schedule_time TIME NOT NULL,
-    available_slots INTEGER NOT NULL,
-    announcement TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS news_posts (
-    id SERIAL PRIMARY KEY,
-    title VARCHAR(300) NOT NULL,
-    content TEXT NOT NULL,
-    source VARCHAR(100),
-    fb_post_id VARCHAR(200),
-    posted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-  );
-
-  CREATE TABLE IF NOT EXISTS doctor_availability (
-    id SERIAL PRIMARY KEY,
-    doctor_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-    date DATE NOT NULL,
-    start_time TIME DEFAULT '09:00',
-    end_time TIME DEFAULT '17:00',
-    is_available BOOLEAN DEFAULT true,
-    notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE(doctor_id, date)
-  );
-`);
-
-console.log('Database tables initialized');
+initializeDatabase().catch(err => console.error('Database initialization error:', err));
 
 app.use(authenticateToken);
 
